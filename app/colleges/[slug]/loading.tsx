@@ -1,4 +1,4 @@
-import { RouteLoadingSkeleton } from "@/components/RouteStateUI";
+import RouteLoadingSkeleton from "@/components/RouteLoadingSkeleton";
 
 export default function CollegeDetailLoading() {
   return (

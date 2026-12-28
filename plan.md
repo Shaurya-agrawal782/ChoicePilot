@@ -198,12 +198,10 @@ Module 0 (DB & Git Sync)
 **Priority:** Tier 3 (Shortlisting Multiplier) | **Why it matters:** Recruiters spend ~20 seconds on `README.md` + live URL. Make those 20 seconds unforgettable.
 
 ### Tasks
-- [ ] **Rewrite `README.md` as an Engineering Case Study**
-  - Add **2–3 clean screenshots** (Landing Hero, Predictor Score Breakdown, Ordered Choice List / Compare) or a short demo GIF stored in `docs/media/`.
-  - Add a **Mermaid system architecture diagram** covering UI, Route Handlers, Auth.js JWT + DB role sync, Deterministic Engine + Backtester, Cache invalidation, and Prisma/Neon (pooled vs direct URLs).
-  - Highlight **Dataset & Backtest Metrics** prominently at the top (college count, verified cutoff count, years/rounds/categories covered, exact 2024→2025 backtest accuracy numbers).
-  - Add an **"Engineering Decisions & Trade-offs"** section (deterministic scoring vs LLM, `DomicileQuota` + `SeatPool` uniqueness model, `DataSource` cloning on edit, tag-based caching).
-  - Fix local setup docs (`DIRECT_URL`, `DATABASE_URL`, `AUTH_SECRET`, `npm run import:cutoffs`, `npm run backtest`).
+- [~] **Rewrite `README.md` as an Engineering Case Study**
+  - [x] Added **3 desktop screenshots** (`docs/media/landing-hero.png`, `predictor-results.png`, `compare-routes.png`).
+  - [x] Added **Mermaid system architecture diagram**, **Engineering Decisions & Trade-offs**, verified test pyramid summary, and Docker/Prisma local setup docs.
+  - [ ] Populate **Dataset & Empirical Backtest Metrics** once official 2024/2025 DTE MP PDFs are imported via Module 1 & calibrated in Module 3.
 - [ ] **Full Production Deployment & Live QA**
   - Push clean commits to `main`, run `npx prisma migrate deploy` + verified CSV import on production Neon DB, and deploy to Vercel.
   - Smoke-test every live route on `https://choice-pilot-5hyd.vercel.app/` on both Desktop and Mobile viewports (including sign up, save, reorder, print view, and `/about-data`).

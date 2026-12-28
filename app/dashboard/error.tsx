@@ -1,6 +1,6 @@
 "use client";
 
-import { RouteErrorFallback, type RouteErrorProps } from "@/components/RouteStateUI";
+import { RouteErrorFallback, type RouteErrorProps } from "@/components/RouteErrorFallback";
 
 export default function DashboardError(props: RouteErrorProps) {
   return (

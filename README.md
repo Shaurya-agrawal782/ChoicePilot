@@ -1,114 +1,164 @@
 # ChoicePilot — The Decision Atlas
 
-Live URL: https://choice-pilot-5hyd.vercel.app/
+> Deterministic engineering counselling & preference-list planner for Madhya Pradesh students — engineered with provenance-tracked cutoff pipelines, pool-isolated PostgreSQL modelling, true-100 multi-year scoring, and full-stack CI verification.
 
-ChoicePilot is an explainable engineering counselling planner for Madhya Pradesh students to explore college routes, evaluate rank/budget/branch fit, compare options and save preferred routes.
+**Live Preview:** https://choice-pilot-5hyd.vercel.app/
 
-## Problem Statement
+![Landing Hero](docs/media/landing-hero.png)
 
-Engineering counselling decisions require students to balance rank eligibility, preferred branch, annual budget, location and placement expectations. ChoicePilot turns these factors into transparent route guidance instead of hidden scores or guaranteed predictions.
+---
 
-## Core Features
+## Why ChoicePilot Exists
 
-- College Explorer
-- College Detail
-- Explainable Predictor
-- Route Comparison
-- Authentication and Saved Routes
-- Secured Admin Data Console
-- Visible data-confidence policy
+State engineering counselling (such as DTE MP B.Tech admissions) requires balancing JEE Main rank eligibility, branch priorities, four-year tuition budget, domicile quotas, seat pools (`OPEN`, `FEMALE`, `TFW`), and multi-round volatility. Most student portals either show static tables or opaque AI "percentages" with fabricated promises.
 
-## Product Walkthrough
+**ChoicePilot rejects opaque predictions.** Every recommendation exposes its exact component math on a strict 100-point scale, isolates domicile/seat-pool queries so restricted cutoffs never bleed into open recommendations, and carries source verification metadata rather than conflating data provenance with college merit.
 
-1. Start from the route-based landing page.
-2. Explore colleges with search and filters.
-3. Review college detail pages for programmes, fees and cutoff context.
-4. Generate an explainable route in the predictor.
-5. Compare two or three shortlisted routes side by side.
-6. Sign up or log in to save preferred routes.
-7. Admin users can access secured data management tools from the dashboard.
+---
 
-## Technology Stack
+## Key Capabilities & Visual Tour
 
-- Next.js App Router
-- React
-- TypeScript
-- Tailwind CSS
-- Motion
-- Auth.js
-- Prisma
-- PostgreSQL/Neon
-- Zod
-- Vercel
+### 1. Deterministic True-100 Predictor & Provenance Badges
+Students enter rank, counselling category, ordered branch preferences (1–3), optional budget/city constraints, domicile quota, seat pool, and priority mode (`BALANCED`, `PLACEMENTS`, `LOW_FEES`, `BRANCH_FIRST`).
+
+![Predictor Results Breakdown](docs/media/predictor-results.png)
+
+- **Priority-Reweighted 100-Point Scale:** Component weight profiles sum strictly to `100` (`40/25/15/10/10` balanced, `35/20/15/10/20` placement-led, `35/20/25/10/10` fee-led, `35/35/12/8/10` branch-first) with zero raw-sum clamping distortion.
+- **Provenance Separation:** Source confidence (`VERIFIED`, `PARTIALLY_VERIFIED`, `DEMO`), cycle tag (`2025 R1 · CRL`), and official source links render cleanly as badges—never inflating merit scores.
+- **Multi-Year & Intra-Year Volatility Warnings:** Automatically selects the latest counselling cycle's primary anchor and flags year-over-year tightening (`>= 15%`) or Round 1 vs. Round 2 swings (`>= 20%`).
+
+### 2. Scored & Shortlist Route Comparison
+Students compare 2–3 programmes side by side—either scored directly from Predictor inputs or directly from saved Dashboard routes without re-entering predictor filters.
+
+![Side-by-Side Route Comparison](docs/media/compare-routes.png)
+
+### 3. Ordered Counselling Choice List (`/dashboard`)
+Authenticated students maintain a persistent priority-ordered preference list (`SavedRoute.orderIndex` indexed in PostgreSQL) with:
+- Drag-and-drop plus accessible keyboard Move Up / Move Down reordering backed by atomic `PATCH /api/saved-routes/reorder` transactions.
+- Inline per-programme counselling notes (`max 500 chars`).
+- Formula-injection-safe CSV export (`=`, `+`, `-`, `@`, tab/CR escaped) and `@media print` sheet formatting.
+
+### 4. URL-Synced Explorer & Audited Admin Console
+- `/colleges`: Filterable by search, city, college type, branch, and annual fee with URL query synchronization so Browser Back from `/colleges/[slug]` restores exact filters and page state.
+- `/admin`: Role-gated (`ADMIN` verified in Auth.js JWT callback against live PostgreSQL user roles) with transactional CRUD, `openingRank <= closingRank` invariants, shared `DataSource` clone-on-edit isolation, and immediate catalog cache invalidation.
+
+---
 
 ## System Architecture
 
-`Next.js UI → Route Handlers / Auth.js → Zod Validation + Recommendation Engine → Prisma ORM → Neon PostgreSQL`
+```mermaid
+flowchart LR
+    UI["Next.js App Router UI\n(Explorer · Predictor · Compare · Dashboard · Admin)"]
+    Auth["Auth.js v5\nCredentials + JWT DB Role Sync"]
+    API["Route Handlers\nZod Validation + RBAC"]
+    RL["Distributed Rate Limiter\nUpstash REST / PostgreSQL RateLimitBucket"]
+    Cache["Tag Cache + Invalidation\nunstable_cache + revalidateTag('catalog')"]
+    Engine["Deterministic Scoring + Backtester\ncalculate-match.ts & backtest.ts"]
+    Pipeline["PDF / CSV Provenance Importer\nSHA-256 + Transactional Replace"]
+    DB[("PostgreSQL 16 / Neon\nPooled Runtime + Direct CLI")]
 
-## Recommendation Logic
+    UI --> API
+    UI --> Auth
+    API --> Auth
+    API --> RL
+    API --> Cache
+    API --> Engine
+    Pipeline --> DB
+    Engine --> API
+    Cache --> DB
+    Auth --> DB
+    API --> DB
+```
 
-ChoicePilot classifies route chance bands from historical closing-rank fit:
+---
 
-- Safe: rank comfortably within the historical closing-rank range.
-- Target: rank close to the historical closing rank.
-- Dream: rank slightly beyond the historical closing rank.
+## Engineering Decisions & Trade-Offs
 
-The match score combines cutoff fit, branch preference, budget fit, location fit, placement indicator, source trust and an optional priority bonus.
+| Decision | Trade-Off & Rationale |
+| :--- | :--- |
+| **Deterministic Scoring vs. LLM Recommendations** | High-stakes admissions planning cannot tolerate hallucinations or stochastic rank flips. Deterministic rules give auditable point breakdowns, sub-millisecond evaluation, and property-testable invariants (`sum(scoreBreakdown) === finalScore <= 100`). |
+| **Composite Uniqueness on `(programId, year, round, category, quota, seatPool)`** | Earlier 4-field uniqueness (`programId, year, round, category`) collides when DTE MP publishes `OPEN`, `FEMALE`, `TFW`, and `ALL_INDIA` cutoffs for the same branch and category. Separating `DomicileQuota`, `SeatPool`, and `RankType` prevents cross-pool leakage and preserves multi-pool fidelity. |
+| **Shared `DataSource` Clone-on-Edit** | Bulk imports link many `Cutoff` rows to one `DataSource` document hash. When an Admin edits source metadata on a single cutoff (`PATCH /api/admin/cutoffs/[id]`), the transaction checks reference count and clones a new `DataSource` instead of silently mutating sibling rows. |
+| **Tag Caching with `{ expire: 0 }` vs. Global `force-dynamic`** | `unstable_cache` with `"catalog"` cache tag avoids repeated read queries across catalog pages while calling `revalidateTag("catalog", { expire: 0 })` across all Admin mutations so changes reflect immediately on the next request. |
+| **Multi-Backend Rate Limiting (Upstash REST → PostgreSQL → Memory)** | A module-local `Map()` resets across serverless cold starts and fails across horizontal instances. ChoicePilot checks Upstash Redis REST when configured, falls back to an atomic single-query PostgreSQL `RateLimitBucket` upsert (`INSERT ... ON CONFLICT DO UPDATE`), and degrades gracefully to memory on DB outage. Login keys pair `${clientIp}:${email}` so an attacker cannot lock out another user's email globally. |
+| **Dual Connection Strings (`DATABASE_URL` & `DIRECT_URL`)** | `@prisma/adapter-pg` uses pooled connections at runtime (`DATABASE_URL`) for low serverless latency, while `prisma.config.ts` prefers `DIRECT_URL` so schema migrations bypass PgBouncer transaction-pooling limitations. |
 
-ChoicePilot uses deterministic explainable scoring, not AI-generated admission guarantees.
+---
 
-## Data Reliability Policy
+## Dataset Provenance & Backtest Calibration Status
 
-Current deployed records are development/demo data for product evaluation. Demo-labelled records are visible in the interface, and students should verify official current-year counselling information before making final admission decisions. Production dataset expansion would use official counselling cutoff records, official college fee and programme information, and regulatory or official placement disclosures where available.
+- **Current Database Seed:** 6 demo MP engineering colleges (`SGSITS Indore`, `IET`/`UIT-RGPV`, `MITS Gwalior`, `JEC Jabalpur`, `LNCT Bhopal`, `TIT Bhopal` demo seed with `2025 R1 / GENERAL / MP_DOMICILE / OPEN` records clearly labelled `DEMO` in UI and API responses).
+- **Verified PDF Pipeline & Backtester Ready:** The validated CSV importer (`npm run import:cutoffs`, SHA-256 manifest builder `npm run raw:manifest`), multi-year scoring engine, and empirical backtesting framework (`npm run backtest`, supporting `--base-year`, `--target-year`, `--file`, and `--sweep`) are implemented and covered by unit tests. Empirical 2024 → 2025 accuracy numbers will be published in `docs/BACKTEST_REPORT.md` once official DTE MP 2024/2025 cutoff PDFs are placed in `data/raw/`.
 
-## Admin Console
+---
 
-Authorised admins can add/update colleges, programmes, cutoff records and source confidence labels through a secured Admin Data Console.
+## Test Pyramid & CI Pipeline
 
-## Key Routes
+Every push and pull request to `main` triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) against an ephemeral `postgres:16-alpine` service container:
 
-- `/`
-- `/colleges`
-- `/predictor`
-- `/compare`
-- `/login`
-- `/signup`
-- `/dashboard`
-- `/admin`
-- `/about-data`
+- **Unit & Mocked API Suite (`npm test` via Vitest):** 9 test files / 43 tests covering true-100 scoring weights, multi-year volatility warnings, pool/quota isolation, formula-safe CSV export, CSV importer validation rules, backtest metric math, rate limiting, and Route Handler RBAC/ownership isolation (`/api/auth/signup`, `/api/predictor`, `/api/saved-routes`, `/api/saved-routes/reorder`, `/api/admin/**`).
+- **Real PostgreSQL Integration Suite (`npm run test:db`):** Verifies atomic `RateLimitBucket` window enforcement/reset and `SavedRoute` append/note/reorder/delete-compaction transactions against live PostgreSQL.
+- **Playwright End-to-End Suite (`npm run test:e2e`):** Automates `/` → `/colleges` URL filter + Browser Back restoration → `/predictor` → `/compare` → `/signup` → `/login` → `/dashboard` priority reorder + note persistence across reload + shortlist comparison.
+- **Static & Build Gates:** `npm run lint` (ESLint) · `npx tsc --noEmit` (TypeScript strict) · `npm run build` (Next.js 16 Turbopack production build).
+
+---
 
 ## Local Setup
 
+### Option A — Quick Start with Docker Compose (Recommended)
+
+1. Start PostgreSQL 16 + Redis 7:
+   ```bash
+   docker compose up -d postgres redis
+   ```
+2. Copy environment variables from `.env.docker.example` (or `.env.example`):
+   ```bash
+   cp .env.docker.example .env
+   ```
+   Required variables:
+   - `DATABASE_URL` — Pooled PostgreSQL runtime URL (`lib/prisma.ts`)
+   - `DIRECT_URL` — Direct PostgreSQL connection for Prisma CLI migrations (`prisma.config.ts`)
+   - `AUTH_SECRET` — NextAuth v5 signing secret
+   - Optional: `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` (when omitted, rate limiting uses PostgreSQL `RateLimitBucket`)
+3. Install, migrate, seed, and launch:
+   ```bash
+   npm install
+   npx prisma migrate deploy
+   npx prisma db seed
+   npm run dev
+   ```
+
+### Option B — Full Verification & Data Pipeline Commands
+
 ```bash
-git clone <repository-url>
-cd ChoicePilot
-npm install
+# Unit + API RBAC tests (no database required)
+npm test
+
+# Real PostgreSQL integration tests (requires DATABASE_URL)
+npm run test:db
+
+# Typecheck, ESLint, and production build
+npx tsc --noEmit
+npm run lint
+npm run build
+
+# End-to-end Playwright smoke suite (requires production build + DATABASE_URL)
+npm run test:e2e
+
+# Verified cutoff import & 2024->2025 empirical backtest
+npm run import:cutoffs -- --file data/verified-cutoffs.csv --dry-run
+npm run backtest -- --base-year 2024 --target-year 2025 --sweep
 ```
 
-Create a local environment file from `.env.example`, then set:
-
-- `DATABASE_URL`
-- `AUTH_SECRET`
-
-Run the database setup and development server:
+### Production Container Build
 
 ```bash
-npx prisma migrate dev
-npx prisma db seed
-npm run dev
+docker build -t choicepilot:local .
+docker run --rm -p 3000:3000 --env-file .env choicepilot:local
 ```
 
-## Deployment
-
-The application is deployed on Vercel with PostgreSQL hosted on Neon. Prisma Client generation runs during installation through the configured `postinstall` script.
-
-## Future Scope
-
-- Official verified dataset expansion
-- Saved comparisons
-- Preference-list planner
-- What-if simulations
+---
 
 ## Author
 
-Shaurya Agrawal
+**Shaurya Agrawal**
