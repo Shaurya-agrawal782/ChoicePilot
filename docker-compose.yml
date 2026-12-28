@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: choicepilot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: choicepilot
+      POSTGRES_PASSWORD: choicepilot_dev
+      POSTGRES_DB: choicepilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - choicepilot_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U choicepilot -d choicepilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: choicepilot-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - choicepilot_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: choicepilot-app
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://choicepilot:choicepilot_dev@postgres:5432/choicepilot
+      REDIS_URL: redis://redis:6379
+      AUTH_SECRET: ${AUTH_SECRET:-local-docker-dev-secret-change-in-production}
+      AUTH_TRUST_HOST: "true"
+
+volumes:
+  choicepilot_pgdata:
+  choicepilot_redisdata:
