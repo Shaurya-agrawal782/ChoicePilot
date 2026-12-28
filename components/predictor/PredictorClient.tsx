@@ -4,43 +4,20 @@ import { useState, useEffect, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-type Priority = "BALANCED" | "PLACEMENTS" | "LOW_FEES" | "BRANCH_FIRST";
-type ChanceBand = "SAFE" | "TARGET" | "DREAM";
-
-interface ScoreBreakdown {
-  cutoffFit: number;
-  branchFit: number;
-  budgetFit: number;
-  locationFit: number;
-  placementFit: number;
-  sourceTrust: number;
-  priorityBonus: number;
-}
-
-interface Recommendation {
-  programmeId: string;
-  programmeName: string;
-  degree: string;
-  branchCode: string;
-  college: {
-    name: string;
-    slug: string;
-    city: string;
-    state: string;
-    type: string;
-  };
-  chanceBand: ChanceBand;
-  finalScore: number;
-  scoreBreakdown: ScoreBreakdown;
-  annualFee: number | null;
-  averagePackage: number | null;
-  closingRank: number;
-  reasons: string[];
-  warnings: string[];
-}
+import type { Category } from "@prisma/client";
+import ScoreBar from "@/components/ui/ScoreBar";
+import { formatFee } from "@/lib/formatters";
+import {
+  BAND_CONFIG,
+  BRANCH_OPTIONS,
+  CATEGORY_OPTIONS,
+  PRIORITY_OPTIONS,
+} from "@/lib/constants";
+import type {
+  ChanceBand,
+  Priority,
+  Recommendation,
+} from "@/lib/recommendation-engine/calculate-match";
 
 interface PredictorResult {
   recommendations: {
@@ -49,58 +26,9 @@ interface PredictorResult {
     safe: Recommendation[];
   };
   counts: { dream: number; target: number; safe: number; total: number };
+  category?: Category;
   notice: string;
 }
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-const BRANCH_OPTIONS = [
-  { value: "CSE", label: "Computer Science Engineering" },
-  { value: "AIML", label: "AI & Machine Learning" },
-  { value: "IT", label: "Information Technology" },
-  { value: "EC", label: "Electronics & Communication" },
-  { value: "ME", label: "Mechanical Engineering" },
-  { value: "CE", label: "Civil Engineering" },
-];
-
-const CITY_OPTIONS = [
-  { value: "", label: "Any City" },
-  { value: "Bhopal", label: "Bhopal" },
-  { value: "Indore", label: "Indore" },
-  { value: "Gwalior", label: "Gwalior" },
-  { value: "Jabalpur", label: "Jabalpur" },
-];
-
-const PRIORITY_OPTIONS = [
-  { value: "BALANCED", label: "Balanced" },
-  { value: "PLACEMENTS", label: "Placements" },
-  { value: "LOW_FEES", label: "Low Fees" },
-  { value: "BRANCH_FIRST", label: "Branch First" },
-];
-
-const BAND_CONFIG: Record<
-  ChanceBand,
-  { label: string; textClass: string; bgClass: string; borderClass: string }
-> = {
-  SAFE: {
-    label: "SAFE",
-    textClass: "text-safe",
-    bgClass: "bg-safe/8",
-    borderClass: "border-safe/20",
-  },
-  TARGET: {
-    label: "TARGET",
-    textClass: "text-target",
-    bgClass: "bg-target/8",
-    borderClass: "border-target/20",
-  },
-  DREAM: {
-    label: "DREAM",
-    textClass: "text-dream",
-    bgClass: "bg-dream/8",
-    borderClass: "border-dream/20",
-  },
-};
 
 const BAND_DESCRIPTIONS: Record<ChanceBand, string> = {
   SAFE: "Your rank is well within the closing rank — high admission likelihood.",
@@ -108,48 +36,9 @@ const BAND_DESCRIPTIONS: Record<ChanceBand, string> = {
   DREAM: "Your rank is above the closing rank — these are reach programmes.",
 };
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function formatFee(fee: number): string {
-  if (fee >= 100000) return `₹${(fee / 100000).toFixed(2)}L`;
-  if (fee >= 1000) return `₹${(fee / 1000).toFixed(0)}K`;
-  return `₹${fee}`;
-}
-
-/** Returns branch options for a select, excluding branches chosen in `others`. */
 function branchesFor(current: string, others: string[]) {
   return BRANCH_OPTIONS.filter(
     (b) => b.value === current || !others.includes(b.value)
-  );
-}
-
-// ── Score bar ─────────────────────────────────────────────────────────────────
-
-function ScoreBar({
-  label,
-  value,
-  max,
-}: {
-  label: string;
-  value: number;
-  max: number;
-}) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
-  return (
-    <div className="flex items-center gap-2">
-      <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider w-16 shrink-0">
-        {label}
-      </span>
-      <div className="flex-1 bg-border/40 rounded-full h-1 overflow-hidden">
-        <div
-          className="bg-primary/50 h-1 rounded-full"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="data-label text-[9px] font-mono text-ink w-9 text-right shrink-0">
-        {value}/{max}
-      </span>
-    </div>
   );
 }
 
@@ -201,7 +90,6 @@ function RecommendationCard({
 
         {/* Metrics column */}
         <div className="flex flex-row sm:flex-col items-center sm:items-end gap-5 sm:gap-2 shrink-0">
-          {/* Score */}
           <div className="text-left sm:text-right">
             <div
               className={`data-label text-2xl font-mono font-bold leading-none ${band.textClass}`}
@@ -380,29 +268,46 @@ function BandSection({
 // ── Main component ────────────────────────────────────────────────────────────
 
 interface PredictorClientProps {
-  initialBranch?: string;
+  availableCities: string[];
+  initialRank?: string;
+  initialBranches?: string[];
   initialCity?: string;
+  initialMaxFee?: string;
+  initialPriority?: Priority;
+  initialCategory?: Category;
 }
 
-const VALID_BRANCHES = BRANCH_OPTIONS.map((b) => b.value);
-const VALID_CITIES = CITY_OPTIONS.map((c) => c.value);
-
 export default function PredictorClient({
-  initialBranch,
+  availableCities,
+  initialRank,
+  initialBranches = [],
   initialCity,
+  initialMaxFee,
+  initialPriority,
+  initialCategory,
 }: PredictorClientProps) {
+  const matchedCity =
+    initialCity &&
+    availableCities.find((c) => c.toLowerCase() === initialCity.toLowerCase());
+
+  const initialRankNum = initialRank ? parseInt(initialRank, 10) : NaN;
+  const shouldAutoRun = Boolean(
+    initialRank &&
+      !Number.isNaN(initialRankNum) &&
+      initialRankNum > 0 &&
+      initialBranches.length > 0
+  );
+  const initialBranchesKey = initialBranches.join(",");
+
   // Form state
-  const [rank, setRank] = useState("");
-  const [pref1, setPref1] = useState(
-    initialBranch && VALID_BRANCHES.includes(initialBranch) ? initialBranch : ""
-  );
-  const [pref2, setPref2] = useState("");
-  const [pref3, setPref3] = useState("");
-  const [city, setCity] = useState(
-    initialCity && VALID_CITIES.includes(initialCity) ? initialCity : ""
-  );
-  const [maxFee, setMaxFee] = useState("");
-  const [priority, setPriority] = useState<Priority>("BALANCED");
+  const [rank, setRank] = useState(initialRank ?? "");
+  const [pref1, setPref1] = useState(initialBranches[0] ?? "");
+  const [pref2, setPref2] = useState(initialBranches[1] ?? "");
+  const [pref3, setPref3] = useState(initialBranches[2] ?? "");
+  const [city, setCity] = useState(matchedCity ?? "");
+  const [maxFee, setMaxFee] = useState(initialMaxFee ?? "");
+  const [priority, setPriority] = useState<Priority>(initialPriority ?? "BALANCED");
+  const [category, setCategory] = useState<Category>(initialCategory ?? "GENERAL");
 
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -410,7 +315,7 @@ export default function PredictorClient({
   const [savingIds, setSavingIds] = useState<string[]>([]);
 
   // Request state
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(shouldAutoRun);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PredictorResult | null>(null);
 
@@ -419,24 +324,93 @@ export default function PredictorClient({
   const [selectionWarning, setSelectionWarning] = useState<string | null>(null);
 
   useEffect(() => {
-    if (status === "loading") {
+    if (status === "loading" || !session?.user?.id) {
       return;
     }
 
-    if (session?.user) {
-      fetch("/api/saved-routes")
-        .then((res) => {
-          if (!res.ok) throw new Error("Unable to fetch saved routes.");
-          return res.json();
-        })
-        .then((data) => {
-          if (Array.isArray(data)) {
-            setSavedIds(data.map((item: { programId: string }) => item.programId));
-          }
-        })
-        .catch((err) => console.error("Error fetching saved routes:", err));
+    const controller = new AbortController();
+    let active = true;
+
+    fetch("/api/saved-routes", { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error("Unable to fetch saved routes.");
+        return res.json();
+      })
+      .then((data) => {
+        if (active && Array.isArray(data)) {
+          setSavedIds(data.map((item: { programId: string }) => item.programId));
+        }
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        console.error("Error fetching saved routes:", err);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [session?.user?.id, status]);
+
+  // Auto-run predictor when navigated back from /compare with complete URL query params
+  useEffect(() => {
+    if (!shouldAutoRun) return;
+
+    const branches = initialBranchesKey.split(",").filter(Boolean);
+    const controller = new AbortController();
+    let active = true;
+
+    const payload: Record<string, unknown> = {
+      rank: initialRankNum,
+      preferredBranches: branches,
+      priority: initialPriority ?? "BALANCED",
+      category: initialCategory ?? "GENERAL",
+    };
+    if (matchedCity) payload.preferredCity = matchedCity;
+    if (initialMaxFee) {
+      const fee = parseInt(initialMaxFee, 10);
+      if (!Number.isNaN(fee) && fee > 0) payload.maxAnnualFee = fee;
     }
-  }, [session, status]);
+
+    fetch("/api/predictor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data: unknown = await res.json();
+        if (!active) return;
+        if (!res.ok) {
+          const errData = data as { error?: string };
+          setError(errData.error ?? "Something went wrong. Please try again.");
+        } else {
+          setResult(data as PredictorResult);
+        }
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (active) {
+          setError("Network error. Please check your connection and try again.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [
+    shouldAutoRun,
+    initialRankNum,
+    initialBranchesKey,
+    initialPriority,
+    initialCategory,
+    matchedCity,
+    initialMaxFee,
+  ]);
 
   const handleToggleSave = async (programId: string) => {
     if (!session?.user) {
@@ -503,7 +477,6 @@ export default function PredictorClient({
     });
   };
 
-  // Shared Tailwind classes
   const inputCls =
     "w-full bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-ink placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-colors";
   const labelCls =
@@ -517,7 +490,7 @@ export default function PredictorClient({
     setSelectionWarning(null);
 
     const rankNum = parseInt(rank, 10);
-    if (!rank || isNaN(rankNum) || rankNum <= 0) {
+    if (!rank || Number.isNaN(rankNum) || rankNum <= 0) {
       setError("Please enter a valid positive rank.");
       return;
     }
@@ -531,11 +504,12 @@ export default function PredictorClient({
       rank: rankNum,
       preferredBranches,
       priority,
+      category,
     };
     if (city) body.preferredCity = city;
     if (maxFee) {
       const fee = parseInt(maxFee, 10);
-      if (!isNaN(fee) && fee > 0) body.maxAnnualFee = fee;
+      if (!Number.isNaN(fee) && fee > 0) body.maxAnnualFee = fee;
     }
 
     setLoading(true);
@@ -559,6 +533,16 @@ export default function PredictorClient({
     }
   }
 
+  const compareParams = new URLSearchParams({
+    programs: selectedRoutes.map((r) => r.programmeId).join(","),
+    rank,
+    branches: [pref1, pref2, pref3].filter(Boolean).join(","),
+    priority,
+    category,
+  });
+  if (city) compareParams.set("city", city);
+  if (maxFee) compareParams.set("maxFee", maxFee);
+
   return (
     <div>
       {/* ── Form ── */}
@@ -567,7 +551,7 @@ export default function PredictorClient({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
             {/* Rank */}
-            <div className="sm:col-span-2">
+            <div>
               <label htmlFor="pred-rank" className={labelCls}>
                 JEE Main Rank *
               </label>
@@ -582,6 +566,25 @@ export default function PredictorClient({
                 className={inputCls}
                 required
               />
+            </div>
+
+            {/* Category */}
+            <div>
+              <label htmlFor="pred-category" className={labelCls}>
+                Counselling Category
+              </label>
+              <select
+                id="pred-category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as Category)}
+                className={inputCls}
+              >
+                {CATEGORY_OPTIONS.map((cat) => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Branch preferences */}
@@ -680,9 +683,10 @@ export default function PredictorClient({
                 onChange={(e) => setCity(e.target.value)}
                 className={inputCls}
               >
-                {CITY_OPTIONS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
+                <option value="">Any City</option>
+                {availableCities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
                   </option>
                 ))}
               </select>
@@ -761,9 +765,14 @@ export default function PredictorClient({
           {/* Notice banner */}
           <div className="flex items-start gap-2.5 bg-border/30 border border-border rounded-lg px-4 py-3 mb-6">
             <span className="text-muted shrink-0 mt-px">⚠</span>
-            <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
-              {result.notice}
-            </p>
+            <div className="space-y-1">
+              <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
+                {result.notice}
+              </p>
+              <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
+                Based on MP-domicile, Open-pool cutoffs only. Ranks are treated as common (CRL) ranks until verified against the official source.
+              </p>
+            </div>
           </div>
 
           {/* Counts */}
@@ -801,9 +810,9 @@ export default function PredictorClient({
                 No matching programmes found.
               </p>
               <p className="data-label text-xs font-mono text-muted max-w-sm mx-auto leading-relaxed">
-                Try increasing your budget, selecting additional branch
-                preferences, or choosing &ldquo;Any City&rdquo; for a broader
-                search.
+                {result.category && result.category !== "GENERAL"
+                  ? "No cutoffs matched this category yet — demo records are primarily populated for General unless category-specific cutoffs have been added."
+                  : "Try increasing your budget, selecting additional branch preferences, or choosing “Any City” for a broader search."}
               </p>
             </div>
           )}
@@ -896,13 +905,7 @@ export default function PredictorClient({
                 Clear
               </button>
               <Link
-                href={`/compare?programs=${encodeURIComponent(
-                  selectedRoutes.map((r) => r.programmeId).join(",")
-                )}&rank=${encodeURIComponent(rank)}&branches=${encodeURIComponent(
-                  [pref1, pref2, pref3].filter(Boolean).join(",")
-                )}&city=${encodeURIComponent(city)}&priority=${encodeURIComponent(
-                  priority
-                )}${maxFee ? `&maxFee=${encodeURIComponent(maxFee)}` : ""}`}
+                href={`/compare?${compareParams.toString()}`}
                 className="inline-flex items-center justify-center px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors"
               >
                 Compare Selected Routes

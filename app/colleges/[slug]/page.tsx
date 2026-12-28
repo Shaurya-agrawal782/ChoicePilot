@@ -3,7 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import SaveRouteButton from "@/components/SaveRouteButton";
+import WorkspaceHeader from "@/components/WorkspaceHeader";
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { formatFee, formatPackage, isSafeHttpUrl } from "@/lib/formatters";
+import {
+  CATEGORY_LABELS,
+  EXAM_LABELS,
+  QUOTA_LABELS,
+  RANK_TYPE_LABELS,
+  SEAT_POOL_LABELS,
+  TYPE_COLORS,
+  TYPE_LABELS,
+} from "@/lib/constants";
 
 const DATA_NOTICE =
   "Development demo data — verify official sources before counselling.";
@@ -24,6 +36,9 @@ interface Cutoff {
   year: number;
   round: number;
   category: string;
+  quota: string;
+  seatPool: string;
+  rankType: string;
   openingRank: number | null;
   closingRank: number;
   counsellingAuthority: string;
@@ -59,43 +74,6 @@ interface College {
   programs: Program[];
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-const TYPE_LABELS: Record<string, string> = {
-  GOVERNMENT: "Government",
-  PRIVATE: "Private",
-  AUTONOMOUS: "Autonomous",
-};
-
-const TYPE_COLORS: Record<string, string> = {
-  GOVERNMENT: "text-safe bg-safe/8 border-safe/20",
-  PRIVATE: "text-dream bg-dream/8 border-dream/20",
-  AUTONOMOUS: "text-target bg-target/8 border-target/20",
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  GENERAL: "General",
-  OBC: "OBC",
-  SC: "SC",
-  ST: "ST",
-  EWS: "EWS",
-};
-
-const EXAM_LABELS: Record<string, string> = {
-  JEE_MAIN: "JEE Main",
-  MP_DTE: "MP DTE",
-};
-
-function formatFee(fee: number): string {
-  if (fee >= 100000) return `₹${(fee / 100000).toFixed(2)}L`;
-  if (fee >= 1000) return `₹${(fee / 1000).toFixed(0)}K`;
-  return `₹${fee}`;
-}
-
-function formatPackage(pkg: number): string {
-  return `₹${pkg.toFixed(1)}L`;
-}
-
 // ── Data fetching ─────────────────────────────────────────────────────────────
 
 const getCollege = cache(async (slug: string): Promise<College | null> => {
@@ -107,7 +85,13 @@ const getCollege = cache(async (slug: string): Promise<College | null> => {
           orderBy: { branchCode: "asc" },
           include: {
             cutoffs: {
-              orderBy: [{ year: "desc" }, { round: "asc" }, { category: "asc" }],
+              orderBy: [
+                { year: "desc" },
+                { round: "asc" },
+                { quota: "asc" },
+                { seatPool: "asc" },
+                { category: "asc" },
+              ],
               include: {
                 source: true,
               },
@@ -193,6 +177,9 @@ function CutoffTable({ cutoffs }: { cutoffs: Cutoff[] }) {
               Category
             </th>
             <th className="data-label text-[9px] font-mono font-semibold uppercase tracking-wider text-muted pb-2 pr-4">
+              Pool / Quota
+            </th>
+            <th className="data-label text-[9px] font-mono font-semibold uppercase tracking-wider text-muted pb-2 pr-4">
               Closing Rank
             </th>
             <th className="data-label text-[9px] font-mono font-semibold uppercase tracking-wider text-muted pb-2">
@@ -215,8 +202,16 @@ function CutoffTable({ cutoffs }: { cutoffs: Cutoff[] }) {
               <td className="data-label text-xs font-mono text-ink py-2 pr-4">
                 {CATEGORY_LABELS[cutoff.category] ?? cutoff.category}
               </td>
+              <td className="data-label text-xs font-mono text-muted py-2 pr-4">
+                {(QUOTA_LABELS[cutoff.quota] ?? cutoff.quota)} · {(SEAT_POOL_LABELS[cutoff.seatPool] ?? cutoff.seatPool)}
+              </td>
               <td className="data-label text-sm font-mono font-semibold text-ink py-2 pr-4">
                 {cutoff.closingRank.toLocaleString("en-IN")}
+                {cutoff.rankType !== "CRL" && (
+                  <span className="ml-1.5 text-[9px] font-normal text-muted">
+                    ({RANK_TYPE_LABELS[cutoff.rankType] ?? cutoff.rankType})
+                  </span>
+                )}
               </td>
               <td className="py-2">
                 <ConfidenceBadge
@@ -236,9 +231,11 @@ function CutoffTable({ cutoffs }: { cutoffs: Cutoff[] }) {
 function ProgramCard({
   program,
   collegeCity,
+  initialSaved,
 }: {
   program: Program;
   collegeCity: string;
+  initialSaved: boolean;
 }) {
   return (
     <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-sm">
@@ -322,7 +319,7 @@ function ProgramCard({
         >
           Check My Fit →
         </Link>
-        <SaveRouteButton programId={program.id} />
+        <SaveRouteButton programId={program.id} initialSaved={initialSaved} />
       </div>
     </div>
   );
@@ -336,40 +333,38 @@ export default async function CollegeDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const college = await getCollege(slug);
+  const [college, session] = await Promise.all([getCollege(slug), auth()]);
 
   if (!college) {
     notFound();
   }
 
+  let savedProgramIds = new Set<string>();
+  if (session?.user?.id && college.programs.length > 0) {
+    const saved = await prisma.savedRoute.findMany({
+      where: {
+        userId: session.user.id,
+        programId: { in: college.programs.map((p) => p.id) },
+      },
+      select: { programId: true },
+    });
+    savedProgramIds = new Set(saved.map((s) => s.programId));
+  }
+
   const typeColor =
     TYPE_COLORS[college.type] ?? "text-muted bg-border/30 border-border";
   const typeLabel = TYPE_LABELS[college.type] ?? college.type;
+  const safeWebsite = isSafeHttpUrl(college.officialWebsite)
+    ? college.officialWebsite
+    : null;
 
   return (
     <main className="min-h-screen bg-paper text-ink">
-      {/* ── Top navigation row ── */}
-      <div className="border-b border-border/60 bg-surface sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between">
-          <Link
-            href="/colleges"
-            className="data-label text-xs font-mono font-semibold text-muted hover:text-ink transition-colors tracking-wide flex items-center gap-1.5"
-          >
-            ← Back to Explorer
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/dashboard"
-              className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted hover:text-ink uppercase transition-colors"
-            >
-              Dashboard
-            </Link>
-            <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase">
-              ChoicePilot
-            </span>
-          </div>
-        </div>
-      </div>
+      <WorkspaceHeader
+        backHref="/colleges"
+        backLabel="← Back to Explorer"
+        active="colleges"
+      />
 
       {/* ── Hero section ── */}
       <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-10 md:pt-16 md:pb-12">
@@ -418,9 +413,9 @@ export default async function CollegeDetailPage({
               {college.approvalStatus}
             </span>
           )}
-          {college.officialWebsite && (
+          {safeWebsite && (
             <a
-              href={college.officialWebsite}
+              href={safeWebsite}
               target="_blank"
               rel="noopener noreferrer"
               className="data-label text-[10px] font-mono font-semibold text-primary bg-surface border border-primary/30 px-3 py-1 rounded-full hover:bg-primary/5 transition-colors"
@@ -449,6 +444,7 @@ export default async function CollegeDetailPage({
                   key={program.id}
                   program={program}
                   collegeCity={college.city}
+                  initialSaved={savedProgramIds.has(program.id)}
                 />
               ))}
             </div>

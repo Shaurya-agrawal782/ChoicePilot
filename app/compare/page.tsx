@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Category, BranchCode } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import WorkspaceHeader from "@/components/WorkspaceHeader";
+import ScoreBar from "@/components/ui/ScoreBar";
+import { formatFee } from "@/lib/formatters";
+import { BAND_CONFIG, PRIORITY_OPTIONS } from "@/lib/constants";
+import { findComparePrograms, V1_POOL_NOTICE } from "@/lib/queries/v1-cutoffs";
 import {
   calculateMatch,
   type ProgrammeForScoring,
@@ -13,58 +18,39 @@ export const metadata: Metadata = {
   description: "Compare your strongest engineering counselling routes side-by-side.",
 };
 
-const BAND_CLASSES = {
-  SAFE: {
-    label: "SAFE",
-    textClass: "text-safe",
-    bgClass: "bg-safe/8",
-    borderClass: "border-safe/20",
-  },
-  TARGET: {
-    label: "TARGET",
-    textClass: "text-target",
-    bgClass: "bg-target/8",
-    borderClass: "border-target/20",
-  },
-  DREAM: {
-    label: "DREAM",
-    textClass: "text-dream",
-    bgClass: "bg-dream/8",
-    borderClass: "border-dream/20",
-  },
-};
+const VALID_PRIORITIES = new Set<string>(PRIORITY_OPTIONS.map((p) => p.value));
+const VALID_BRANCHES = new Set<string>(Object.values(BranchCode));
+const VALID_CATEGORIES = new Set<string>(Object.values(Category));
 
-function formatFee(fee: number): string {
-  if (fee >= 100000) return `₹${(fee / 100000).toFixed(2)}L`;
-  if (fee >= 1000) return `₹${(fee / 1000).toFixed(0)}K`;
-  return `₹${fee}`;
-}
-
-function ScoreBar({
-  label,
-  value,
-  max,
+function CompareEmptyState({
+  backUrl,
+  title,
+  message,
 }: {
-  label: string;
-  value: number;
-  max: number;
+  backUrl: string;
+  title: string;
+  message: string;
 }) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
   return (
-    <div className="flex items-center gap-2">
-      <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider w-16 shrink-0">
-        {label}
-      </span>
-      <div className="flex-1 bg-border/40 rounded-full h-1 overflow-hidden">
-        <div
-          className="bg-primary/50 h-1 rounded-full"
-          style={{ width: `${pct}%` }}
-        />
+    <main className="min-h-screen bg-paper text-ink pb-24">
+      <WorkspaceHeader backHref={backUrl} backLabel="← Back to Predictor" />
+
+      <div className="max-w-xl mx-auto px-6 pt-24 text-center">
+        <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-3">
+          ROUTE COMPARISON
+        </span>
+        <h1 className="display-heading text-3xl sm:text-4xl font-normal leading-tight text-ink mb-4">
+          {title}
+        </h1>
+        <p className="text-sm text-muted mb-8 leading-relaxed">{message}</p>
+        <Link
+          href={backUrl}
+          className="inline-flex items-center justify-center px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors"
+        >
+          Back to Predictor
+        </Link>
       </div>
-      <span className="data-label text-[9px] font-mono text-ink w-9 text-right shrink-0">
-        {value}/{max}
-      </span>
-    </div>
+    </main>
   );
 }
 
@@ -78,10 +64,9 @@ export default async function ComparePage({
     city?: string;
     maxFee?: string;
     priority?: string;
+    category?: string;
   }>;
 }) {
-  const resolvedSearchParams = await searchParams;
-
   const {
     programs = "",
     rank = "",
@@ -89,79 +74,47 @@ export default async function ComparePage({
     city = "",
     maxFee = "",
     priority = "BALANCED",
-  } = resolvedSearchParams;
+    category = "GENERAL",
+  } = await searchParams;
 
-  // Construct back URL to return with prefilled parameters
-  let backUrl = "/predictor";
-  if (rank) {
-    backUrl = `/predictor?rank=${encodeURIComponent(rank)}`;
-    const branchList = branches ? branches.split(",") : [];
-    const firstBranch = branchList[0] || "";
-    if (firstBranch) backUrl += `&branch=${encodeURIComponent(firstBranch)}`;
-    if (city) backUrl += `&city=${encodeURIComponent(city)}`;
-  }
+  const backParams = new URLSearchParams();
+  if (rank) backParams.set("rank", rank);
+  if (branches) backParams.set("branches", branches);
+  if (city) backParams.set("city", city);
+  if (maxFee) backParams.set("maxFee", maxFee);
+  if (priority && VALID_PRIORITIES.has(priority)) backParams.set("priority", priority);
+  if (category && VALID_CATEGORIES.has(category)) backParams.set("category", category);
+  const backQuery = backParams.toString();
+  const backUrl = backQuery ? `/predictor?${backQuery}` : "/predictor";
 
-  const programIds = programs.split(",").filter(Boolean);
+  const programIds = Array.from(new Set(programs.split(",").filter(Boolean)));
 
-  // If fewer than 2 routes supplied
   if (programIds.length < 2 || programIds.length > 3) {
     return (
-      <main className="min-h-screen bg-paper text-ink pb-24">
-        <div className="border-b border-border/60 bg-surface">
-          <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between">
-            <Link
-              href={backUrl}
-              className="data-label text-xs font-mono font-semibold text-muted hover:text-ink transition-colors tracking-wide flex items-center gap-1.5"
-            >
-              ← Back to Predictor
-            </Link>
-            <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase">
-              ChoicePilot
-            </span>
-          </div>
-        </div>
-
-        <div className="max-w-xl mx-auto px-6 pt-24 text-center">
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-3">
-            ROUTE COMPARISON
-          </span>
-          <h1 className="display-heading text-3xl sm:text-4xl font-normal leading-tight text-ink mb-4">
-            Compare your strongest options.
-          </h1>
-          <p className="text-sm text-muted mb-8 leading-relaxed">
-            Comparison requires selecting between 2 and 3 counselling routes. Please go back to the predictor and select your preferences first.
-          </p>
-          <Link
-            href={backUrl}
-            className="inline-flex items-center justify-center px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors"
-          >
-            Back to Predictor
-          </Link>
-        </div>
-      </main>
+      <CompareEmptyState
+        backUrl={backUrl}
+        title="Compare your strongest options."
+        message="Comparison requires selecting between 2 and 3 counselling routes. Please go back to the predictor and select your preferences first."
+      />
     );
   }
 
-  // Query database for selected programs
-  const fetchedPrograms = await prisma.program.findMany({
-    where: {
-      id: { in: programIds },
-    },
-    include: {
-      college: true,
-      cutoffs: {
-        where: {
-          category: Category.GENERAL,
-          year: 2025,
-          round: 1,
-        },
-        include: { source: true },
-        take: 1,
-      },
-    },
-  });
+  const categoryVal = VALID_CATEGORIES.has(category)
+    ? (category as Category)
+    : Category.GENERAL;
 
-  const forScoring: ProgrammeForScoring[] = fetchedPrograms
+  const fetchedPrograms = await findComparePrograms(
+    prisma,
+    programIds,
+    categoryVal
+  );
+
+  // Preserve requested program order
+  const orderedPrograms = programIds
+    .map((id) => fetchedPrograms.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+  const forScoring: ProgrammeForScoring[] = orderedPrograms
     .filter((p) => p.cutoffs.length > 0)
     .map((p) => ({
       id: p.id,
@@ -182,76 +135,63 @@ export default async function ComparePage({
       sourceConfidence: p.cutoffs[0].source?.confidence ?? null,
     }));
 
-  // Double check that we still have >= 2 valid routes after verification
   if (forScoring.length < 2) {
     return (
-      <main className="min-h-screen bg-paper text-ink pb-24">
-        <div className="border-b border-border/60 bg-surface">
-          <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between">
-            <Link
-              href={backUrl}
-              className="data-label text-xs font-mono font-semibold text-muted hover:text-ink transition-colors tracking-wide flex items-center gap-1.5"
-            >
-              ← Back to Predictor
-            </Link>
-            <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase">
-              ChoicePilot
-            </span>
-          </div>
-        </div>
-
-        <div className="max-w-xl mx-auto px-6 pt-24 text-center">
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-3">
-            ROUTE COMPARISON
-          </span>
-          <h1 className="display-heading text-3xl sm:text-4xl font-normal leading-tight text-ink mb-4">
-            Invalid routes.
-          </h1>
-          <p className="text-sm text-muted mb-8 leading-relaxed">
-            One or more of the selected routes could not be found or scored correctly. Please return to the predictor and choose again.
-          </p>
-          <Link
-            href={backUrl}
-            className="inline-flex items-center justify-center px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors"
-          >
-            Back to Predictor
-          </Link>
-        </div>
-      </main>
+      <CompareEmptyState
+        backUrl={backUrl}
+        title="Invalid routes."
+        message="One or more of the selected routes could not be found or scored for the selected category. Please return to the predictor and choose again."
+      />
     );
   }
 
-  // Calculate scores
   const rankNum = parseInt(rank, 10);
   const preferredBranches = branches
     .split(",")
-    .filter((b): b is BranchCode => Object.values(BranchCode).includes(b as BranchCode));
-  const VALID_PRIORITIES = ["BALANCED", "PLACEMENTS", "LOW_FEES", "BRANCH_FIRST"];
-  const priorityVal = VALID_PRIORITIES.includes(priority)
+    .filter((b): b is BranchCode => VALID_BRANCHES.has(b));
+  const priorityVal = VALID_PRIORITIES.has(priority)
     ? (priority as Priority)
     : "BALANCED";
+  const maxFeeNum = maxFee ? parseInt(maxFee, 10) : NaN;
 
-  const matchInput = {
-    rank: isNaN(rankNum) || rankNum <= 0 ? 999999 : rankNum,
+  if (Number.isNaN(rankNum) || rankNum <= 0 || preferredBranches.length === 0) {
+    return (
+      <CompareEmptyState
+        backUrl={backUrl}
+        title="Predictor inputs required."
+        message="Comparison scores depend on your JEE Main rank and branch preferences. Please generate recommendations in the predictor first."
+      />
+    );
+  }
+
+  const scoredResult = calculateMatch(forScoring, {
+    rank: rankNum,
     preferredBranches,
     preferredCity: city || undefined,
-    maxAnnualFee: maxFee ? parseInt(maxFee, 10) : undefined,
+    maxAnnualFee: !Number.isNaN(maxFeeNum) && maxFeeNum > 0 ? maxFeeNum : undefined,
     priority: priorityVal,
-  };
+  });
 
-  const scoredResult = calculateMatch(forScoring, matchInput);
   const allScored = [
     ...scoredResult.safe,
     ...scoredResult.target,
     ...scoredResult.dream,
   ];
 
-  // Map back to guarantee input order is preserved
   const compared = forScoring
     .map((fs) => allScored.find((r) => r.programmeId === fs.id))
-    .filter(Boolean) as typeof allScored;
+    .filter((r): r is NonNullable<typeof r> => Boolean(r));
 
-  // Highlights/Summary Calculations
+  if (compared.length < 2) {
+    return (
+      <CompareEmptyState
+        backUrl={backUrl}
+        title="Routes out of range."
+        message="Fewer than two selected routes matched your current rank, branch, and budget filters. Please return to the predictor and select eligible routes."
+      />
+    );
+  }
+
   let highestScoreRoute = compared[0];
   for (const r of compared) {
     if (r.finalScore > highestScoreRoute.finalScore) {
@@ -259,21 +199,24 @@ export default async function ComparePage({
     }
   }
 
-  let lowestTuitionRoute = null;
+  let lowestTuitionRoute: (typeof compared)[number] | null = null;
   for (const r of compared) {
     if (r.annualFee !== null) {
-      if (!lowestTuitionRoute || r.annualFee < (lowestTuitionRoute.annualFee ?? 0)) {
+      if (
+        !lowestTuitionRoute ||
+        r.annualFee < (lowestTuitionRoute.annualFee ?? Infinity)
+      ) {
         lowestTuitionRoute = r;
       }
     }
   }
 
-  let highestPlacementRoute = null;
+  let highestPlacementRoute: (typeof compared)[number] | null = null;
   for (const r of compared) {
     if (r.averagePackage !== null) {
       if (
         !highestPlacementRoute ||
-        r.averagePackage > (highestPlacementRoute.averagePackage ?? 0)
+        r.averagePackage > (highestPlacementRoute.averagePackage ?? -Infinity)
       ) {
         highestPlacementRoute = r;
       }
@@ -282,20 +225,7 @@ export default async function ComparePage({
 
   return (
     <main className="min-h-screen bg-paper text-ink pb-24">
-      {/* Header */}
-      <div className="border-b border-border/60 bg-surface">
-        <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between">
-          <Link
-            href={backUrl}
-            className="data-label text-xs font-mono font-semibold text-muted hover:text-ink transition-colors tracking-wide flex items-center gap-1.5"
-          >
-            ← Back to Predictor
-          </Link>
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase">
-            ChoicePilot
-          </span>
-        </div>
-      </div>
+      <WorkspaceHeader backHref={backUrl} backLabel="← Back to Predictor" />
 
       {/* Hero Header */}
       <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-10">
@@ -308,6 +238,12 @@ export default async function ComparePage({
         <p className="text-sm sm:text-base text-muted max-w-2xl leading-relaxed">
           Understand the trade-offs before placing a route in your counselling plan.
         </p>
+        <div className="mt-5 flex items-start gap-2.5 bg-border/30 border border-border rounded-lg px-4 py-3 max-w-2xl">
+          <span className="text-muted shrink-0 mt-px">⚠</span>
+          <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
+            {V1_POOL_NOTICE}
+          </p>
+        </div>
       </div>
 
       {/* Comparison Grid */}
@@ -318,7 +254,7 @@ export default async function ComparePage({
           }`}
         >
           {compared.map((rec) => {
-            const band = BAND_CLASSES[rec.chanceBand];
+            const band = BAND_CONFIG[rec.chanceBand];
             return (
               <div
                 key={rec.programmeId}
@@ -362,7 +298,7 @@ export default async function ComparePage({
 
                     <div>
                       <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {rec.closingRank.toLocaleString()}
+                        {rec.closingRank.toLocaleString("en-IN")}
                       </div>
                       <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
                         Closing Rank
@@ -397,7 +333,7 @@ export default async function ComparePage({
                     </div>
                   </div>
 
-                  {/* Breakdown breakdown */}
+                  {/* Score Breakdown */}
                   <div>
                     <span className="data-label text-[9px] font-mono font-semibold uppercase tracking-widest text-muted block mb-3">
                       Score Breakdown
@@ -428,7 +364,6 @@ export default async function ComparePage({
             HIGHLIGHTS SUMMARY
           </span>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Highest Score */}
             <div>
               <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
                 Highest Match Score
@@ -441,7 +376,6 @@ export default async function ComparePage({
               </p>
             </div>
 
-            {/* Lowest Fee */}
             <div>
               <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
                 Lowest Four-Year Tuition
@@ -460,7 +394,6 @@ export default async function ComparePage({
               )}
             </div>
 
-            {/* Placement */}
             <div>
               <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
                 Strongest Placement Indicator

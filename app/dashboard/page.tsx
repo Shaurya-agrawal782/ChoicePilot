@@ -3,14 +3,10 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
+import { formatFee } from "@/lib/formatters";
+import { findUserSavedRoutes } from "@/lib/queries/v1-cutoffs";
 
 export const dynamic = "force-dynamic";
-
-function formatFee(fee: number): string {
-  if (fee >= 100000) return `₹${(fee / 100000).toFixed(2)}L`;
-  if (fee >= 1000) return `₹${(fee / 1000).toFixed(0)}K`;
-  return `₹${fee}`;
-}
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -19,35 +15,26 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const savedRoutes = await prisma.savedRoute.findMany({
-    where: { userId: session.user.id },
-    include: {
-      program: {
-        include: {
-          college: true,
-          cutoffs: {
-            where: {
-              category: "GENERAL",
-              year: 2025,
-              round: 1,
-            },
-            take: 1,
-          },
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const savedRoutes = await findUserSavedRoutes(prisma, session.user.id);
 
   return (
     <main className="min-h-screen bg-paper text-ink pb-24">
       {/* Header */}
-      <div className="border-b border-border/60 bg-surface">
-        <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between">
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase">
+      <div className="border-b border-border/60 bg-surface sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted hover:text-ink uppercase transition-colors"
+          >
             ChoicePilot
-          </span>
-          <div className="flex items-center gap-6">
+          </Link>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link
+              href="/about-data"
+              className="hidden sm:inline data-label text-[10px] font-mono font-semibold text-muted hover:text-ink transition-colors uppercase tracking-widest"
+            >
+              Data Policy
+            </Link>
             {session.user.role === "ADMIN" && (
               <Link
                 href="/admin"
@@ -56,8 +43,8 @@ export default async function DashboardPage() {
                 Admin Console
               </Link>
             )}
-            <span className="data-label text-xs font-mono text-muted">
-              {session.user.name ?? session.user.email}
+            <span className="data-label text-xs font-mono text-muted truncate max-w-[140px] sm:max-w-none">
+              {session.user.name || session.user.email}
             </span>
             <form
               action={async () => {
@@ -155,7 +142,7 @@ export default async function DashboardPage() {
                     <div className="grid grid-cols-2 gap-4 py-4 border-t border-b border-border/50 mb-6">
                       <div>
                         <div className="data-label text-sm font-mono font-semibold text-ink">
-                          {closingRank ? closingRank.toLocaleString() : "—"}
+                          {closingRank ? closingRank.toLocaleString("en-IN") : "—"}
                         </div>
                         <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
                           Closing Rank

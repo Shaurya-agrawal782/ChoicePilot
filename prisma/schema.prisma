@@ -52,6 +52,29 @@ enum ConfidenceLevel {
   DEMO
 }
 
+enum DomicileQuota {
+  MP_DOMICILE
+  ALL_INDIA
+  OUTSIDE_MP
+  INSTITUTE_LEVEL
+}
+
+enum SeatPool {
+  OPEN
+  FEMALE
+  TFW
+  PWD
+  DEFENCE
+  FREEDOM_FIGHTER
+  OTHER
+}
+
+enum RankType {
+  CRL
+  CATEGORY
+  MERIT_INDEX
+}
+
 model College {
   id              String      @id @default(cuid())
   name            String
@@ -103,6 +126,8 @@ model DataSource {
   sourceType   SourceType
   academicYear String?
   verifiedAt   DateTime?
+  downloadedAt DateTime?
+  fileSha256   String?
   confidence   ConfidenceLevel @default(DEMO)
   notes        String?
   createdAt    DateTime        @default(now())
@@ -110,23 +135,27 @@ model DataSource {
 }
 
 model Cutoff {
-  id                   String      @id @default(cuid())
+  id                   String        @id @default(cuid())
   programId            String
-  program              Program     @relation(fields: [programId], references: [id], onDelete: Cascade)
+  program              Program       @relation(fields: [programId], references: [id], onDelete: Cascade)
   sourceId             String?
-  source               DataSource? @relation(fields: [sourceId], references: [id])
-  counsellingAuthority String      @default("DTE MP")
+  source               DataSource?   @relation(fields: [sourceId], references: [id])
+  counsellingAuthority String        @default("DTE MP")
   year                 Int
   round                Int
   category             Category
+  quota                DomicileQuota @default(MP_DOMICILE)
+  seatPool             SeatPool      @default(OPEN)
+  rankType             RankType      @default(CRL)
   openingRank          Int?
   closingRank          Int
-  createdAt            DateTime    @default(now())
+  createdAt            DateTime      @default(now())
 
-  @@unique([programId, year, round, category])
+  @@unique([programId, year, round, category, quota, seatPool])
   @@index([closingRank])
   @@index([category])
   @@index([year])
+  @@index([quota, seatPool])
 }
 
 enum UserRole {

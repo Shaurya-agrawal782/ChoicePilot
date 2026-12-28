@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { formatZodError } from "@/lib/formatters";
+import { findUserSavedRoutes } from "@/lib/queries/v1-cutoffs";
 
 const postSchema = z.object({
   programId: z.string().min(1, "Program ID is required."),
@@ -26,21 +28,7 @@ export async function GET() {
   }
 
   try {
-    const saved = await prisma.savedRoute.findMany({
-      where: { userId: session.user.id },
-      include: {
-        program: {
-          include: {
-            college: true,
-            cutoffs: {
-              orderBy: [{ year: "desc" }, { round: "asc" }],
-              take: 1,
-            },
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const saved = await findUserSavedRoutes(prisma, session.user.id);
 
     return NextResponse.json(saved);
   } catch (error) {
@@ -71,14 +59,16 @@ export async function POST(request: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid request.", details: parsed.error.format() },
+        {
+          error: formatZodError(parsed.error, "Invalid request."),
+          details: parsed.error.format(),
+        },
         { status: 400 }
       );
     }
 
     const { programId } = parsed.data;
 
-    // Verify program exists
     const program = await prisma.program.findUnique({
       where: { id: programId },
     });
@@ -139,7 +129,10 @@ export async function DELETE(request: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid request.", details: parsed.error.format() },
+        {
+          error: formatZodError(parsed.error, "Invalid request."),
+          details: parsed.error.format(),
+        },
         { status: 400 }
       );
     }

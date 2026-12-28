@@ -160,6 +160,9 @@ async function main() {
           year: 2025,
           round: 1,
           category: "GENERAL",
+          quota: "MP_DOMICILE",
+          seatPool: "OPEN",
+          rankType: "CRL",
           closingRank: prog.cutoffRank,
         },
       });
