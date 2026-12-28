@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import CollegeExplorerClient from "@/components/colleges/CollegeExplorerClient";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
 import { getAvailableCities } from "@/lib/colleges";
@@ -33,7 +34,18 @@ export default async function CollegesPage() {
 
       {/* Explorer Body */}
       <div className="max-w-7xl mx-auto px-6 md:px-12 pb-24">
-        <CollegeExplorerClient availableCities={availableCities} />
+        <Suspense
+          fallback={
+            <div className="flex flex-col items-center justify-center py-24 gap-3">
+              <div className="w-6 h-6 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+              <span className="data-label text-xs font-mono text-muted">
+                Loading explorer…
+              </span>
+            </div>
+          }
+        >
+          <CollegeExplorerClient availableCities={availableCities} />
+        </Suspense>
       </div>
     </main>
   );

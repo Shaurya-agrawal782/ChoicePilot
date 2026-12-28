@@ -4,6 +4,7 @@ import type {
   CollegeType,
   ConfidenceLevel,
   DomicileQuota,
+  ExamType,
   SeatPool,
 } from "@prisma/client";
 
@@ -38,8 +39,10 @@ export interface ProgramWithV1Cutoff {
   branchCode: BranchCode;
   branchName: string;
   degree: string;
+  examAccepted: ExamType;
   annualFee: number | null;
   averagePackage: number | null;
+  highestPackage: number | null;
   college: {
     id: string;
     name: string;
@@ -57,10 +60,15 @@ export interface ProgramWithV1Cutoff {
 export interface SavedRouteWithV1Cutoff {
   id: string;
   programId: string;
+  note: string | null;
+  orderIndex: number;
+  createdAt: Date;
   program: {
     id: string;
+    branchCode: BranchCode;
     branchName: string;
     degree: string;
+    examAccepted: ExamType;
     annualFee: number | null;
     averagePackage: number | null;
     college: {
@@ -110,7 +118,7 @@ interface SavedRouteQueryDb {
           };
         };
       };
-      orderBy: { createdAt: "desc" };
+      orderBy: Array<{ orderIndex: "asc" } | { createdAt: "asc" }>;
     }) => Promise<SavedRouteWithV1Cutoff[]>;
   };
 }
@@ -176,7 +184,6 @@ export function findUserSavedRoutes(
         },
       },
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
   });
 }
-

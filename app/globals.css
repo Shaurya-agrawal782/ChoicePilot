@@ -70,3 +70,22 @@ body {
 .data-label {
   font-family: var(--font-ibm-plex-mono), monospace;
 }
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  body {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}

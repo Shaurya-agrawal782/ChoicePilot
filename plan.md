@@ -129,21 +129,21 @@ Module 0 (DB & Git Sync)
 **Priority:** Tier 2 (Product Completeness) | **Why it matters:** Makes ChoicePilot feel like an end-to-end tool a real MP student would actually use during DTE counselling.
 
 ### Tasks
-- [ ] **Database migration for priority ordering (`prisma/schema.prisma`)**
+- [x] **Database migration for priority ordering (`prisma/schema.prisma`)**
   - Add `orderIndex Int @default(0)` (and index `[userId, orderIndex]`) to `SavedRoute`. Note: `SavedRoute.note` already exists in schema (`line 154`) and should now be exposed in UI/API.
   - Generate and deploy Prisma migration cleanly.
-- [ ] **Ordered choice-list API (`app/api/saved-routes/route.ts` & `app/api/saved-routes/reorder/route.ts`)**
+- [x] **Ordered choice-list API (`app/api/saved-routes/route.ts` & `app/api/saved-routes/reorder/route.ts`)**
   - Update `GET /api/saved-routes` to order by `[{ orderIndex: "asc" }, { createdAt: "asc" }]` and `POST` to append at `max(orderIndex) + 1`.
   - Add `PATCH /api/saved-routes` to update `note` (Zod-validated max length, scoped to `userId`).
   - Add `PATCH /api/saved-routes/reorder` accepting ordered `programIds[]`, verifying ownership, and updating `orderIndex` atomically inside `prisma.$transaction`.
-- [ ] **Dashboard Choice-List Planner UI (`app/dashboard/page.tsx` & `components/dashboard/ChoiceListClient.tsx`)**
+- [x] **Dashboard Choice-List Planner UI (`app/dashboard/page.tsx` & `components/dashboard/ChoiceListClient.tsx`)**
   - Render numbered preference slots (`#1`, `#2`, `#3`...) with **drag-and-drop AND accessible Up/Down buttons**.
   - Inline note editor per route (e.g., *"Backup if fees stay under ₹1L"*).
   - Checkbox selection on saved routes to jump directly to `/compare` from `/dashboard`.
   - **Export options:**
     - Clean print view (`window.print()` with `@media print` CSS hiding nav/buttons).
     - Client-side **CSV export** of the student's ordered preference sheet (Priority #, College, City, Branch, Annual Fee, Closing Rank, Notes).
-- [ ] **Sync Explorer filters with URL search params (`components/colleges/CollegeExplorerClient.tsx` & `app/colleges/page.tsx`)**
+- [x] **Sync Explorer filters with URL search params (`components/colleges/CollegeExplorerClient.tsx` & `app/colleges/page.tsx`)**
   - Read initial filters/page from URL (`?search=...&city=...&type=...&branch=...&maxFee=...&page=...`) and update URL via `router.replace(..., { scroll: false })` on Apply/Clear/Page change so navigating to `/colleges/[slug]` and clicking Browser Back preserves filters.
 
 ### Verification

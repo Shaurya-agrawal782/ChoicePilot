@@ -38,7 +38,13 @@ export default function CollegeFilters({
     "data-label text-[10px] font-mono font-semibold text-muted uppercase tracking-wider block mb-1.5";
 
   return (
-    <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-sm">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onApply();
+      }}
+      className="bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-sm"
+    >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* Search */}
         <div className="xl:col-span-2">
@@ -48,7 +54,6 @@ export default function CollegeFilters({
             placeholder="College name or city…"
             value={filters.search}
             onChange={(e) => set("search", e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && onApply()}
             className={inputClass}
           />
         </div>
@@ -121,8 +126,7 @@ export default function CollegeFilters({
       {/* Action Buttons */}
       <div className="flex items-center gap-3 mt-5 pt-4 border-t border-border/50">
         <button
-          type="button"
-          onClick={onApply}
+          type="submit"
           className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/90 rounded-full transition-colors"
         >
           Apply Filters
@@ -135,6 +139,6 @@ export default function CollegeFilters({
           Clear
         </button>
       </div>
-    </div>
+    </form>
   );
 }
