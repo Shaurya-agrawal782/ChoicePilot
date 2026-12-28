@@ -188,3 +188,11 @@ model SavedRoute {
   @@index([userId])
   @@index([userId, orderIndex])
 }
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}

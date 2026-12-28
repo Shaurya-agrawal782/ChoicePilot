@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getCollegeBySlug } from "@/lib/colleges";
 
 const DATA_NOTICE =
   "Development demo data — verify official sources before counselling.";
@@ -10,29 +10,7 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
-
-    const college = await prisma.college.findUnique({
-      where: { slug },
-      include: {
-        programs: {
-          orderBy: { branchCode: "asc" },
-          include: {
-            cutoffs: {
-              orderBy: [
-                { year: "desc" },
-                { round: "asc" },
-                { quota: "asc" },
-                { seatPool: "asc" },
-                { category: "asc" },
-              ],
-              include: {
-                source: true,
-              },
-            },
-          },
-        },
-      },
-    });
+    const college = await getCollegeBySlug(slug);
 
     if (!college) {
       return NextResponse.json(

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
 import SaveRouteButton from "@/components/SaveRouteButton";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { getCollegeBySlug } from "@/lib/colleges";
 import { formatFee, formatPackage, isSafeHttpUrl } from "@/lib/formatters";
 import {
   CATEGORY_LABELS,
@@ -76,36 +76,10 @@ interface College {
 
 // ── Data fetching ─────────────────────────────────────────────────────────────
 
-const getCollege = cache(async (slug: string): Promise<College | null> => {
-  try {
-    const college = await prisma.college.findUnique({
-      where: { slug },
-      include: {
-        programs: {
-          orderBy: { branchCode: "asc" },
-          include: {
-            cutoffs: {
-              orderBy: [
-                { year: "desc" },
-                { round: "asc" },
-                { quota: "asc" },
-                { seatPool: "asc" },
-                { category: "asc" },
-              ],
-              include: {
-                source: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return college as College | null;
-  } catch {
-    return null;
-  }
-});
+const getCollege = async (slug: string): Promise<College | null> => {
+  const college = await getCollegeBySlug(slug);
+  return college as College | null;
+};
 
 // ── Metadata ──────────────────────────────────────────────────────────────────
 

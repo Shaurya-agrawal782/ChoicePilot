@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { z } from "zod";
-import { CollegeType, BranchCode, Prisma } from "@prisma/client";
+import { CollegeType, BranchCode } from "@prisma/client";
 import { formatZodError } from "@/lib/formatters";
+import { searchCollegesCatalog } from "@/lib/colleges";
 
 const querySchema = z.object({
   search: z.string().trim().max(120).optional(),
@@ -39,78 +39,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { search, city, type, branch, maxFee, page, limit } = parsed.data;
-
-    const searchFilter: Prisma.CollegeWhereInput = search
-      ? {
-          OR: [
-            { name: { contains: search, mode: "insensitive" } },
-            { city: { contains: search, mode: "insensitive" } },
-          ],
-        }
-      : {};
-
-    const cityFilter: Prisma.CollegeWhereInput = city
-      ? { city: { equals: city, mode: "insensitive" } }
-      : {};
-
-    const typeFilter: Prisma.CollegeWhereInput = type ? { type } : {};
-
-    const programFilter: Prisma.ProgramWhereInput = {};
-    if (branch) {
-      programFilter.branchCode = branch;
-    }
-    if (maxFee) {
-      programFilter.annualFee = { lte: maxFee };
-    }
-
-    const whereClause: Prisma.CollegeWhereInput = {
-      AND: [
-        searchFilter,
-        cityFilter,
-        typeFilter,
-        Object.keys(programFilter).length > 0
-          ? { programs: { some: programFilter } }
-          : {},
-      ],
-    };
-
-    const skip = (page - 1) * limit;
-
-    const [total, colleges] = await Promise.all([
-      prisma.college.count({ where: whereClause }),
-      prisma.college.findMany({
-        where: whereClause,
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          city: true,
-          state: true,
-          type: true,
-          programs: {
-            where: programFilter,
-            orderBy: { branchCode: "asc" },
-            select: {
-              id: true,
-              branchCode: true,
-              branchName: true,
-              annualFee: true,
-              averagePackage: true,
-            },
-          },
-        },
-        skip,
-        take: limit,
-        orderBy: { name: "asc" },
-      }),
-    ]);
-
-    const totalPages = Math.ceil(total / limit);
+    const result = await searchCollegesCatalog(parsed.data);
 
     return NextResponse.json({
-      colleges,
-      pagination: { page, limit, total, totalPages },
+      ...result,
       dataNotice:
         "Development demo data — verify official sources before counselling.",
     });

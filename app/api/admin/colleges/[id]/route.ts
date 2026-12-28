@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { revalidateCatalog } from "@/lib/cache-invalidation";
 import {
   badJsonResponse,
   internalErrorResponse,
@@ -93,6 +94,7 @@ export async function PATCH(
       },
     });
 
+    revalidateCatalog();
     return NextResponse.json(updated);
   } catch (error) {
     return internalErrorResponse("Admin college PATCH error", error);

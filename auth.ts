@@ -2,7 +2,7 @@ import NextAuth from "next-auth";
 import type { DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
 import bcrypt from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 
@@ -22,7 +22,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email = String(credentials?.email ?? "")
           .trim()
           .toLowerCase();
@@ -32,8 +32,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        const rate = checkRateLimit(`login:${email}`, 10, 5 * 60 * 1000);
-        if (!rate.allowed) {
+        const clientIp = extractClientIp(request?.headers);
+        const [pairRate, ipRate] = await Promise.all([
+          checkRateLimit(`login:${clientIp}:${email}`, 10, 5 * 60 * 1000, {
+            db: prisma,
+          }),
+          checkRateLimit(`login-ip:${clientIp}`, 30, 5 * 60 * 1000, {
+            db: prisma,
+          }),
+        ]);
+        if (!pairRate.allowed || !ipRate.allowed) {
           return null;
         }
 

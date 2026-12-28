@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { formatZodError } from "@/lib/formatters";
 
 const signupSchema = z.object({
@@ -23,12 +23,11 @@ const signupSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const clientIp =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+  const clientIp = extractClientIp(request.headers);
 
-  const rate = checkRateLimit(`signup:${clientIp}`, 10, 15 * 60 * 1000);
+  const rate = await checkRateLimit(`signup:${clientIp}`, 10, 15 * 60 * 1000, {
+    db: prisma,
+  });
   if (!rate.allowed) {
     return NextResponse.json(
       { error: "Too many signup attempts. Please try again later." },

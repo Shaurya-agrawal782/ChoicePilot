@@ -6,7 +6,11 @@ import {
   formatPackage,
   isSafeHttpUrl,
 } from "../lib/formatters.ts";
-import { checkRateLimit } from "../lib/rate-limit.ts";
+import {
+  checkMemoryRateLimit,
+  checkRateLimit,
+  extractClientIp,
+} from "../lib/rate-limit.ts";
 
 function makeProg(overrides = {}) {
   return {
@@ -162,14 +166,58 @@ test("formatters format fees, packages, and validate safe HTTP(S) URLs", () => {
   assert.equal(isSafeHttpUrl(null), false);
 });
 
-test("checkRateLimit enforces quota per key", () => {
-  const key = `test-key-${Date.now()}`;
-  assert.equal(checkRateLimit(key, 2, 60_000).allowed, true);
-  assert.equal(checkRateLimit(key, 2, 60_000).allowed, true);
-  const blocked = checkRateLimit(key, 2, 60_000);
-  assert.equal(blocked.allowed, false);
-  assert.ok(blocked.retryAfterSeconds >= 1);
+test("extractClientIp extracts first forwarded IP cleanly", () => {
+  assert.equal(
+    extractClientIp(new Headers({ "x-forwarded-for": "203.0.113.5, 10.0.0.1" })),
+    "203.0.113.5"
+  );
+  assert.equal(
+    extractClientIp(new Headers({ "x-real-ip": "198.51.100.7" })),
+    "198.51.100.7"
+  );
+  assert.equal(extractClientIp(undefined), "unknown");
+});
 
-  assert.equal(checkRateLimit(`${key}-other`, 2, 60_000).allowed, true);
+test("checkMemoryRateLimit enforces quota per key and resets after window", () => {
+  const key = `test-key-${Date.now()}`;
+  const t0 = 1_800_000_000_000;
+  assert.equal(checkMemoryRateLimit(key, 2, 60_000, t0).allowed, true);
+  assert.equal(checkMemoryRateLimit(key, 2, 60_000, t0 + 1000).allowed, true);
+  const blocked = checkMemoryRateLimit(key, 2, 60_000, t0 + 2000);
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.backend, "memory");
+  assert.equal(blocked.retryAfterSeconds, 58);
+
+  assert.equal(checkMemoryRateLimit(`${key}-other`, 2, 60_000, t0).allowed, true);
+  assert.equal(checkMemoryRateLimit(key, 2, 60_000, t0 + 60_001).allowed, true);
+});
+
+test("checkRateLimit uses Upstash REST when configured and falls back cleanly on error", async () => {
+  const key = `test-async-${Date.now()}`;
+  let seenUrl = "";
+
+  const upstashRes = await checkRateLimit(key, 3, 60_000, {
+    upstashUrl: "https://example.upstash.io",
+    upstashToken: "test-token",
+    fetchImpl: async (url) => {
+      seenUrl = String(url);
+      return new Response(
+        JSON.stringify([{ result: 4 }, { result: 0 }, { result: 45000 }]),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    },
+  });
+  assert.equal(seenUrl, "https://example.upstash.io/pipeline");
+  assert.equal(upstashRes.backend, "upstash");
+  assert.equal(upstashRes.allowed, false);
+  assert.equal(upstashRes.retryAfterSeconds, 45);
+
+  const fallbackRes = await checkRateLimit(key, 2, 60_000, {
+    upstashUrl: "https://example.upstash.io",
+    upstashToken: "test-token",
+    fetchImpl: async () => new Response("error", { status: 503 }),
+  });
+  assert.equal(fallbackRes.backend, "memory");
+  assert.equal(fallbackRes.allowed, true);
 });
 

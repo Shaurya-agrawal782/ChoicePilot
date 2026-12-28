@@ -156,20 +156,20 @@ Module 0 (DB & Git Sync)
 **Priority:** Tier 2 (Senior Engineering Signal) | **Why it matters:** Directly answers system design questions about serverless state, DB latency, caching invalidation, and graceful degradation.
 
 ### Tasks
-- [ ] **Upgrade rate limiting off module-local `Map()` (`lib/rate-limit.ts`)**
+- [x] **Upgrade rate limiting off module-local `Map()` (`lib/rate-limit.ts`)**
   - Support a shared backend (Upstash Redis REST via env vars if configured, or a lightweight PostgreSQL `RateLimitBucket` fallback / sliding window) so rate limiting works across multiple Vercel serverless instances.
   - Key login attempts in `auth.ts` by `${clientIp}:${email}` (or layered IP + IP+email limits) instead of bare `login:${email}` so an attacker cannot lock out a victim's email account.
-- [ ] **Tag-based catalog caching & invalidation (`lib/colleges.ts`, `app/api/colleges/**`, `app/api/admin/**`)**
+- [x] **Tag-based catalog caching & invalidation (`lib/colleges.ts`, `app/api/colleges/**`, `app/api/admin/**`)**
   - Cache read-heavy queries (`getAvailableCities`, college catalog lookups, college detail `getCollege(slug)`) using Next.js `unstable_cache` / `use cache` + cache tag `"catalog"`.
-  - Call `revalidateTag("catalog", "max")` (Next.js 16 signature!) inside Admin `POST`/`PATCH` mutations so edits appear immediately while normal reads avoid hitting PostgreSQL on every request.
+  - Call `revalidateTag("catalog", { expire: 0 })` (Next.js 16 2-arg signature) inside Admin `POST`/`PATCH` mutations so edits appear immediately while normal reads avoid hitting PostgreSQL on every request.
 - [x] **Production multi-stage `Dockerfile` + `.dockerignore`**
   - Gate `output: "standalone"` cleanly via `NEXT_OUTPUT_STANDALONE=true` in `next.config.ts` (preserving default Vercel deployment behavior) and build a slim non-root multi-stage `node:24-alpine` container verified against Compose Postgres/Redis.
 - [x] **Health check endpoint (`app/api/health/route.ts`)**
   - Add `GET /api/health` running `await prisma.$queryRaw\`SELECT 1\`` with strict timeout handling; return `200 { status: "ok", db: "up" }` or `503 { status: "degraded" }` without leaking error internals.
-- [ ] **App Router error & loading resilience**
+- [x] **App Router error & loading resilience**
   - Add route-level `loading.tsx` skeletons and `error.tsx` recovery UIs (with retry button) for `/colleges`, `/colleges/[slug]`, `/predictor`, `/compare`, `/dashboard`, and `/admin`, plus a branded `app/not-found.tsx`.
-- [ ] **Database search & query tuning**
-  - Benchmark `GET /api/colleges` (`search` + `branch` + `maxFee`) and add PostgreSQL `pg_trgm` GIN index migration on `College(name, city)` if profiling warrants it.
+- [x] **Database search & query tuning**
+  - Benchmarked combined `GET /api/colleges` (`search` + `branch` + `maxFee`) with `EXPLAIN ANALYZE`: `1.707 ms` execution time using `Program_branchCode_idx` bitmap scan; `pg_trgm` GIN index not yet warranted at current catalog scale.
 
 ### Verification
 - Simulate DB timeout / invalid route -> renders clean `error.tsx` / `not-found.tsx` instead of unhandled crash.

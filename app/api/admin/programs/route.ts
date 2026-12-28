@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { revalidateCatalog } from "@/lib/cache-invalidation";
 import {
   badJsonResponse,
   internalErrorResponse,
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidateCatalog();
     return NextResponse.json(program, { status: 201 });
   } catch (error) {
     return internalErrorResponse("Admin programs POST error", error);
