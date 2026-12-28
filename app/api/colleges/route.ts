@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { CollegeType, BranchCode, Prisma } from "@prisma/client";
+import { formatZodError } from "@/lib/formatters";
 
 const querySchema = z.object({
-  search: z.string().optional(),
-  city: z.string().optional(),
+  search: z.string().trim().max(120).optional(),
+  city: z.string().trim().max(80).optional(),
   type: z.nativeEnum(CollegeType).optional(),
   branch: z.nativeEnum(BranchCode).optional(),
   maxFee: z.preprocess(
@@ -30,7 +31,10 @@ export async function GET(request: NextRequest) {
     const parsed = querySchema.safeParse(params);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid query parameters", details: parsed.error.format() },
+        {
+          error: formatZodError(parsed.error, "Invalid query parameters."),
+          details: parsed.error.format(),
+        },
         { status: 400 }
       );
     }
@@ -77,15 +81,22 @@ export async function GET(request: NextRequest) {
       prisma.college.count({ where: whereClause }),
       prisma.college.findMany({
         where: whereClause,
-        include: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          city: true,
+          state: true,
+          type: true,
           programs: {
             where: programFilter,
-            include: {
-              cutoffs: {
-                include: {
-                  source: true,
-                },
-              },
+            orderBy: { branchCode: "asc" },
+            select: {
+              id: true,
+              branchCode: true,
+              branchName: true,
+              annualFee: true,
+              averagePackage: true,
             },
           },
         },

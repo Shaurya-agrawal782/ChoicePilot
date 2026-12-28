@@ -4,32 +4,66 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
-export default function SaveRouteButton({ programId }: { programId: string }) {
+let cachedUserId: string | null = null;
+let cachedSavedPromise: Promise<Set<string>> | null = null;
+
+function getSavedProgramIds(userId: string): Promise<Set<string>> {
+  if (cachedUserId === userId && cachedSavedPromise) {
+    return cachedSavedPromise;
+  }
+  cachedUserId = userId;
+  cachedSavedPromise = fetch("/api/saved-routes")
+    .then((res) => {
+      if (!res.ok) throw new Error("Unable to fetch saved routes.");
+      return res.json();
+    })
+    .then((data) => {
+      const ids = new Set<string>();
+      if (Array.isArray(data)) {
+        for (const item of data as { programId?: string }[]) {
+          if (item.programId) ids.add(item.programId);
+        }
+      }
+      return ids;
+    });
+  return cachedSavedPromise;
+}
+
+export default function SaveRouteButton({
+  programId,
+  initialSaved,
+}: {
+  programId: string;
+  initialSaved?: boolean;
+}) {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [isSaved, setIsSaved] = useState(false);
+  const [overrideSaved, setOverrideSaved] = useState<boolean | null>(null);
+  const isSaved = overrideSaved ?? Boolean(initialSaved);
   const [loading, setLoading] = useState(false);
   const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
-    if (status === "loading") {
-      return;
-    }
+    if (initialSaved !== undefined) return;
+    if (status === "loading") return;
+    if (!session?.user?.id) return;
 
-    if (session?.user) {
-      fetch("/api/saved-routes")
-        .then((res) => {
-          if (!res.ok) throw new Error("Unable to fetch saved routes.");
-          return res.json();
-        })
-        .then((data) => {
-          if (Array.isArray(data)) {
-            setIsSaved(data.some((item: { programId: string }) => item.programId === programId));
-          }
-        })
-        .catch((err) => console.error("Error fetching saved routes status:", err));
-    }
-  }, [session, status, programId]);
+    let active = true;
+    getSavedProgramIds(session.user.id)
+      .then((ids) => {
+        if (active) {
+          setOverrideSaved(ids.has(programId));
+        }
+      })
+      .catch((err) => {
+        cachedSavedPromise = null;
+        console.error("Error fetching saved routes status:", err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user?.id, status, programId, initialSaved]);
 
   const handleToggle = async () => {
     if (!session?.user) {
@@ -39,27 +73,23 @@ export default function SaveRouteButton({ programId }: { programId: string }) {
 
     setLoading(true);
     const nextSavedState = !isSaved;
-    setIsSaved(nextSavedState);
+    setOverrideSaved(nextSavedState);
+    cachedSavedPromise = null;
 
     try {
-      if (nextSavedState) {
-        const res = await fetch("/api/saved-routes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ programId }),
-        });
-        if (!res.ok) throw new Error("Unable to save route.");
-      } else {
-        const res = await fetch("/api/saved-routes", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ programId }),
-        });
-        if (!res.ok) throw new Error("Unable to remove route.");
+      const res = await fetch("/api/saved-routes", {
+        method: nextSavedState ? "POST" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ programId }),
+      });
+      if (!res.ok) {
+        throw new Error(
+          nextSavedState ? "Unable to save route." : "Unable to remove route."
+        );
       }
     } catch (err) {
       console.error(err);
-      setIsSaved(!nextSavedState);
+      setOverrideSaved(!nextSavedState);
     } finally {
       setLoading(false);
     }

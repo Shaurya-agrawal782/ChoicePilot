@@ -1,19 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAdmin } from "@/lib/admin-auth";
+import {
+  badJsonResponse,
+  internalErrorResponse,
+  optionalHttpUrlSchema,
+  parseJsonBody,
+  validationErrorResponse,
+} from "@/lib/admin-api";
 import { z } from "zod";
 import { CollegeType } from "@prisma/client";
 
 const collegeSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  slug: z.string().min(1, "Slug is required").regex(/^[a-z0-9-]+$/, "Slug must be lowercase alphanumeric and hyphens only"),
-  city: z.string().min(1, "City is required"),
-  state: z.string().default("Madhya Pradesh"),
+  name: z.string().trim().min(1, "Name is required").max(150),
+  slug: z
+    .string()
+    .trim()
+    .min(1, "Slug is required")
+    .max(150)
+    .regex(/^[a-z0-9-]+$/, "Slug must be lowercase alphanumeric and hyphens only"),
+  city: z.string().trim().min(1, "City is required").max(80),
+  state: z.string().trim().min(1).max(80).default("Madhya Pradesh"),
   type: z.nativeEnum(CollegeType),
-  affiliation: z.string().nullable().optional(),
-  approvalStatus: z.string().nullable().optional(),
-  officialWebsite: z.string().nullable().optional(),
-  overview: z.string().nullable().optional(),
+  affiliation: z.string().trim().max(200).nullable().optional(),
+  approvalStatus: z.string().trim().max(200).nullable().optional(),
+  officialWebsite: optionalHttpUrlSchema,
+  overview: z.string().trim().max(2000).nullable().optional(),
   hostelAvailable: z.boolean().nullable().optional(),
 });
 
@@ -30,21 +42,26 @@ export async function GET() {
           orderBy: { branchCode: "asc" },
           include: {
             cutoffs: {
-              orderBy: [{ year: "desc" }, { round: "asc" }, { category: "asc" }],
+              orderBy: [
+                { year: "desc" },
+                { round: "asc" },
+                { quota: "asc" },
+                { seatPool: "asc" },
+                { category: "asc" },
+              ],
               include: {
-                source: true
-              }
-            }
-          }
-        }
+                source: true,
+              },
+            },
+          },
+        },
       },
-      orderBy: { name: "asc" }
+      orderBy: { name: "asc" },
     });
 
     return NextResponse.json(colleges);
-  } catch (error: unknown) {
-    const err = error as Error;
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (error) {
+    return internalErrorResponse("Admin colleges GET error", error);
   }
 }
 
@@ -54,18 +71,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
   }
 
+  const body = await parseJsonBody(req);
+  if (body === null) return badJsonResponse();
+
+  const parsed = collegeSchema.safeParse(body);
+  if (!parsed.success) {
+    return validationErrorResponse(parsed.error);
+  }
+
+  const data = parsed.data;
+
   try {
-    const body = await req.json();
-    const parsed = collegeSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid data", details: parsed.error.format() }, { status: 400 });
-    }
-
-    const data = parsed.data;
-
-    // Check slug duplication
     const existing = await prisma.college.findUnique({
-      where: { slug: data.slug }
+      where: { slug: data.slug },
     });
 
     if (existing) {
@@ -84,12 +102,11 @@ export async function POST(req: NextRequest) {
         officialWebsite: data.officialWebsite || null,
         overview: data.overview || null,
         hostelAvailable: data.hostelAvailable ?? null,
-      }
+      },
     });
 
     return NextResponse.json(college, { status: 201 });
-  } catch (error: unknown) {
-    const err = error as Error;
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (error) {
+    return internalErrorResponse("Admin colleges POST error", error);
   }
 }

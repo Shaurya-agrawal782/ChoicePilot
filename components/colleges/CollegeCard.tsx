@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { formatFee } from "@/lib/formatters";
+import { TYPE_COLORS, TYPE_LABELS } from "@/lib/constants";
 
 interface Program {
   id: string;
@@ -13,26 +15,9 @@ interface College {
   name: string;
   slug: string;
   city: string;
+  state?: string;
   type: string;
   programs: Program[];
-}
-
-const TYPE_LABELS: Record<string, string> = {
-  GOVERNMENT: "Government",
-  PRIVATE: "Private",
-  AUTONOMOUS: "Autonomous",
-};
-
-const TYPE_COLORS: Record<string, string> = {
-  GOVERNMENT: "text-safe bg-safe/8 border-safe/20",
-  PRIVATE: "text-dream bg-dream/8 border-dream/20",
-  AUTONOMOUS: "text-target bg-target/8 border-target/20",
-};
-
-function formatFee(fee: number) {
-  if (fee >= 100000) return `₹${(fee / 100000).toFixed(2)}L`;
-  if (fee >= 1000) return `₹${(fee / 1000).toFixed(0)}K`;
-  return `₹${fee}`;
 }
 
 export default function CollegeCard({ college }: { college: College }) {
@@ -67,7 +52,7 @@ export default function CollegeCard({ college }: { college: College }) {
             {college.name}
           </h3>
           <p className="data-label text-xs font-mono text-muted mt-0.5">
-            {college.city} · Madhya Pradesh
+            {college.city} · {college.state ?? "Madhya Pradesh"}
           </p>
 
           {/* Programs */}
@@ -102,7 +87,7 @@ export default function CollegeCard({ college }: { college: College }) {
           {maxAvgPackage !== null && (
             <div className="text-left sm:text-right">
               <div className="data-label text-sm font-mono font-semibold text-safe">
-                ₹{maxAvgPackage}L
+                ₹{maxAvgPackage.toFixed(1)}L
               </div>
               <div className="data-label text-[9px] font-mono text-muted uppercase tracking-wider">
                 Avg Package

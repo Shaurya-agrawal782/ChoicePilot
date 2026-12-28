@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
 import CollegeFilters from "@/components/colleges/CollegeFilters";
 import CollegeCard from "@/components/colleges/CollegeCard";
 import CollegePagination from "@/components/colleges/CollegePagination";
@@ -53,7 +53,8 @@ const EMPTY_FILTERS: FilterState = {
 
 async function fetchColleges(
   filters: FilterState,
-  page: number
+  page: number,
+  signal?: AbortSignal
 ): Promise<ApiResponse> {
   const params = new URLSearchParams();
   if (filters.search) params.set("search", filters.search);
@@ -64,59 +65,91 @@ async function fetchColleges(
   params.set("page", String(page));
   params.set("limit", "10");
 
-  const res = await fetch(`/api/colleges?${params.toString()}`);
+  const res = await fetch(`/api/colleges?${params.toString()}`, { signal });
   if (!res.ok) throw new Error("Failed to fetch colleges");
   return res.json();
 }
 
-export default function CollegeExplorerClient() {
-  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+export default function CollegeExplorerClient({
+  availableCities,
+}: {
+  availableCities: string[];
+}) {
   const [pendingFilters, setPendingFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [query, setQuery] = useState<{
+    filters: FilterState;
+    page: number;
+    requestId: number;
+  }>({
+    filters: EMPTY_FILTERS,
+    page: 1,
+    requestId: 0,
+  });
   const [data, setData] = useState<ApiResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const pageRef = useRef(1);
-  const [hasSearched, setHasSearched] = useState(false);
 
-  const runSearch = useCallback(async (f: FilterState, p: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await fetchColleges(f, p);
-      setData(result);
-    } catch {
-      setError("Unable to load colleges. Please try again.");
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await fetchColleges(
+          query.filters,
+          query.page,
+          controller.signal
+        );
+        if (active) {
+          setData(result);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (active) {
+          setError("Unable to load colleges. Please try again.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     }
-  }, []);
+
+    load();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [query]);
 
   const handleApply = () => {
-    setFilters(pendingFilters);
-    pageRef.current = 1;
-    setHasSearched(true);
-    runSearch(pendingFilters, 1);
+    setQuery((prev) => ({
+      filters: pendingFilters,
+      page: 1,
+      requestId: prev.requestId + 1,
+    }));
   };
 
   const handleClear = () => {
     setPendingFilters(EMPTY_FILTERS);
-    setFilters(EMPTY_FILTERS);
-    pageRef.current = 1;
-    setHasSearched(true);
-    runSearch(EMPTY_FILTERS, 1);
+    setQuery((prev) => ({
+      filters: EMPTY_FILTERS,
+      page: 1,
+      requestId: prev.requestId + 1,
+    }));
   };
 
   const handlePageChange = (newPage: number) => {
-    pageRef.current = newPage;
-    runSearch(filters, newPage);
+    setQuery((prev) => ({
+      ...prev,
+      page: newPage,
+      requestId: prev.requestId + 1,
+    }));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-
-  // Trigger initial load on first render
-  if (!hasSearched && !loading && !data && !error) {
-    setHasSearched(true);
-    runSearch(EMPTY_FILTERS, 1);
-  }
 
   return (
     <>
@@ -132,6 +165,7 @@ export default function CollegeExplorerClient() {
       {/* Filters */}
       <CollegeFilters
         filters={pendingFilters}
+        availableCities={availableCities}
         onChange={setPendingFilters}
         onApply={handleApply}
         onClear={handleClear}
@@ -145,9 +179,11 @@ export default function CollegeExplorerClient() {
               ? "No results"
               : `${data.pagination.total} college${data.pagination.total !== 1 ? "s" : ""} found`}
           </span>
-          <span className="data-label text-[10px] font-mono text-muted/60">
-            Page {data.pagination.page} of {data.pagination.totalPages}
-          </span>
+          {data.pagination.totalPages > 0 && (
+            <span className="data-label text-[10px] font-mono text-muted/60">
+              Page {data.pagination.page} of {data.pagination.totalPages}
+            </span>
+          )}
         </div>
       )}
 
@@ -161,7 +197,7 @@ export default function CollegeExplorerClient() {
 
       {/* Error */}
       {error && !loading && (
-        <div className="bg-warning/5 border border-warning/20 rounded-xl px-5 py-6 text-center">
+        <div className="bg-warning/5 border border-warning/20 rounded-xl px-5 py-6 text-center mt-8">
           <p className="text-sm text-warning font-medium">{error}</p>
           <button
             onClick={handleApply}

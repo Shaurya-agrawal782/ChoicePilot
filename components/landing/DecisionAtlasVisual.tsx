@@ -53,7 +53,7 @@ export default function DecisionAtlasVisual() {
             
             <div className="py-1 px-2.5 bg-route-amber/10 border border-route-amber/20 rounded w-fit">
               <span className="data-label text-[10px] font-bold text-route-amber font-mono">
-                84 / 100 MATCH
+                86 / 100 MATCH
               </span>
             </div>
 
@@ -253,7 +253,7 @@ export default function DecisionAtlasVisual() {
             {/* Match Score */}
             <div className="py-0.5 px-2 bg-route-amber/10 border border-route-amber/20 rounded w-fit">
               <span className="data-label text-[8px] font-semibold text-route-amber font-mono">
-                MATCH SCORE 84 / 100
+                MATCH SCORE 86 / 100
               </span>
             </div>
 

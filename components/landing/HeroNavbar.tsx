@@ -30,7 +30,7 @@ export default function HeroNavbar() {
       {/* Far Right CTA */}
       <div>
         <Link 
-          href="#start" 
+          href="/predictor" 
           className="inline-flex items-center gap-1.5 px-4 py-2 sm:px-5 sm:py-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-midnight bg-warm-white hover:bg-warm-white/95 rounded-full transition-all duration-200 shadow-md whitespace-nowrap"
         >
           <span>Start My Route</span>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import WorkspaceHeader from "@/components/WorkspaceHeader";
 
 export const metadata: Metadata = {
   title: "Data Methodology — ChoicePilot",
@@ -28,19 +28,7 @@ const confidenceLabels = [
 export default function AboutDataPage() {
   return (
     <main className="min-h-screen bg-paper text-ink pb-24">
-      <header className="border-b border-border/60 bg-surface">
-        <div className="max-w-5xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between">
-          <Link
-            href="/"
-            className="data-label text-xs font-mono font-semibold text-muted hover:text-ink transition-colors tracking-wide"
-          >
-            ← Back to Home
-          </Link>
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase">
-            ChoicePilot
-          </span>
-        </div>
-      </header>
+      <WorkspaceHeader backHref="/" backLabel="← Back to Home" active="about-data" />
 
       <div className="max-w-5xl mx-auto px-6 md:px-12 pt-16 md:pt-20">
         <span className="data-label text-[10px] sm:text-xs font-semibold tracking-widest text-muted font-mono uppercase">

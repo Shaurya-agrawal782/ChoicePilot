@@ -18,7 +18,13 @@ export async function GET(
           orderBy: { branchCode: "asc" },
           include: {
             cutoffs: {
-              orderBy: [{ year: "desc" }, { round: "asc" }, { category: "asc" }],
+              orderBy: [
+                { year: "desc" },
+                { round: "asc" },
+                { quota: "asc" },
+                { seatPool: "asc" },
+                { category: "asc" },
+              ],
               include: {
                 source: true,
               },

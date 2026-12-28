@@ -1,11 +1,11 @@
 export default function RecommendationPreviewSection() {
   const scores = [
     { label: "Cutoff Fit", value: 28, max: 35, colorClass: "bg-primary" },
-    { label: "Branch Match", value: 20, max: 20, colorClass: "bg-primary" },
-    { label: "Budget Fit", value: 13, max: 15, colorClass: "bg-primary" },
-    { label: "Placement Fit", value: 12, max: 15, colorClass: "bg-primary" },
+    { label: "Branch Match", value: 25, max: 25, colorClass: "bg-primary" },
+    { label: "Budget Fit", value: 15, max: 15, colorClass: "bg-primary" },
     { label: "Location Fit", value: 10, max: 10, colorClass: "bg-primary" },
-    { label: "Source Trust", value: 4, max: 5, colorClass: "bg-route-indigo" },
+    { label: "Placement Fit", value: 7, max: 10, colorClass: "bg-primary" },
+    { label: "Source Trust", value: 1, max: 5, colorClass: "bg-route-indigo" },
   ];
 
   return (
@@ -89,7 +89,7 @@ export default function RecommendationPreviewSection() {
                   </div>
                   <div className="flex flex-col items-start sm:items-end shrink-0">
                     <span className="data-label text-2xl sm:text-3xl font-bold font-mono tracking-tight text-primary">
-                      84 <span className="text-muted text-base font-normal">/ 100</span>
+                      86 <span className="text-muted text-base font-normal">/ 100</span>
                     </span>
                     <span className="data-label text-[9px] tracking-wider text-muted font-mono uppercase mt-1">
                       MATCH SCORE

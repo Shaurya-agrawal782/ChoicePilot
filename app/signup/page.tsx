@@ -31,6 +31,11 @@ export default function SignupPage() {
       return;
     }
 
+    if (password.length > 72) {
+      setError("Password must be at most 72 characters.");
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch("/api/auth/signup", {

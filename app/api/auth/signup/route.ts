@@ -2,14 +2,43 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { formatZodError } from "@/lib/formatters";
 
 const signupSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters long."),
-  email: z.string().trim().email("Please provide a valid email address."),
-  password: z.string().min(8, "Password must be at least 8 characters long."),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Name must be at least 2 characters long.")
+    .max(100, "Name must be at most 100 characters long."),
+  email: z
+    .string()
+    .trim()
+    .email("Please provide a valid email address.")
+    .max(255, "Email address is too long."),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters long.")
+    .max(72, "Password must be at most 72 characters long."),
 });
 
 export async function POST(request: NextRequest) {
+  const clientIp =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown";
+
+  const rate = checkRateLimit(`signup:${clientIp}`, 10, 15 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many signup attempts. Please try again later." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      }
+    );
+  }
+
   let body: unknown;
 
   try {
@@ -26,7 +55,10 @@ export async function POST(request: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Validation failed.", details: parsed.error.format() },
+        {
+          error: formatZodError(parsed.error, "Validation failed."),
+          details: parsed.error.format(),
+        },
         { status: 400 }
       );
     }

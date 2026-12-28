@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import type { DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
 import bcrypt from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 
@@ -27,7 +28,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           .toLowerCase();
         const password = String(credentials?.password ?? "");
 
-        if (!email || !password) {
+        if (!email || !password || password.length > 72) {
+          return null;
+        }
+
+        const rate = checkRateLimit(`login:${email}`, 10, 5 * 60 * 1000);
+        if (!rate.allowed) {
           return null;
         }
 
@@ -63,12 +69,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.name = user.name;
         token.email = user.email;
         token.role = (user as { role?: UserRole }).role;
+        token.invalid = false;
+        return token;
       }
+
+      if (token.id) {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: String(token.id) },
+            select: { role: true, name: true, email: true },
+          });
+          if (!dbUser) {
+            token.invalid = true;
+          } else {
+            token.role = dbUser.role;
+            token.name = dbUser.name;
+            token.email = dbUser.email;
+            token.invalid = false;
+          }
+        } catch (error) {
+          console.error("JWT user sync error:", error);
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {
+      if (token.invalid) {
+        session.user.id = "";
+        session.user.name = "";
+        session.user.email = "";
+        session.user.role = "STUDENT" as UserRole;
+        return session;
+      }
+
       if (session.user) {
-        session.user.id = String(token.id);
+        session.user.id = token.id ? String(token.id) : "";
         session.user.name = token.name ? String(token.name) : "";
         session.user.email = token.email ? String(token.email) : "";
         session.user.role = token.role as UserRole;

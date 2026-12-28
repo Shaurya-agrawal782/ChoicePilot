@@ -1,6 +1,5 @@
 import type { FilterState } from "./CollegeExplorerClient";
 
-const CITIES = ["Bhopal", "Indore", "Gwalior", "Jabalpur"];
 const TYPES = [
   { value: "GOVERNMENT", label: "Government" },
   { value: "PRIVATE", label: "Private" },
@@ -17,18 +16,26 @@ const BRANCHES = [
 
 interface Props {
   filters: FilterState;
+  availableCities: string[];
   onChange: (f: FilterState) => void;
   onApply: () => void;
   onClear: () => void;
 }
 
-export default function CollegeFilters({ filters, onChange, onApply, onClear }: Props) {
+export default function CollegeFilters({
+  filters,
+  availableCities,
+  onChange,
+  onApply,
+  onClear,
+}: Props) {
   const set = (key: keyof FilterState, val: string) =>
     onChange({ ...filters, [key]: val });
 
   const inputClass =
     "w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-ink placeholder:text-muted/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-colors";
-  const labelClass = "data-label text-[10px] font-mono font-semibold text-muted uppercase tracking-wider block mb-1.5";
+  const labelClass =
+    "data-label text-[10px] font-mono font-semibold text-muted uppercase tracking-wider block mb-1.5";
 
   return (
     <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-sm">
@@ -55,8 +62,10 @@ export default function CollegeFilters({ filters, onChange, onApply, onClear }: 
             className={inputClass}
           >
             <option value="">All Cities</option>
-            {CITIES.map((c) => (
-              <option key={c} value={c}>{c}</option>
+            {availableCities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
         </div>
@@ -71,7 +80,9 @@ export default function CollegeFilters({ filters, onChange, onApply, onClear }: 
           >
             <option value="">All Types</option>
             {TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
             ))}
           </select>
         </div>
@@ -86,7 +97,9 @@ export default function CollegeFilters({ filters, onChange, onApply, onClear }: 
           >
             <option value="">All Branches</option>
             {BRANCHES.map((b) => (
-              <option key={b.value} value={b.value}>{b.label}</option>
+              <option key={b.value} value={b.value}>
+                {b.label}
+              </option>
             ))}
           </select>
         </div>
@@ -108,12 +121,14 @@ export default function CollegeFilters({ filters, onChange, onApply, onClear }: 
       {/* Action Buttons */}
       <div className="flex items-center gap-3 mt-5 pt-4 border-t border-border/50">
         <button
+          type="button"
           onClick={onApply}
           className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/90 rounded-full transition-colors"
         >
           Apply Filters
         </button>
         <button
+          type="button"
           onClick={onClear}
           className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-muted border border-border hover:border-primary/40 hover:text-ink rounded-full transition-colors"
         >
