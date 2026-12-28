@@ -1,6 +1,73 @@
 {
-  "generatedAt": "2026-11-30T15:57:39.750Z",
+  "generatedAt": "2026-12-28T19:36:15.533Z",
   "directory": "data/raw",
-  "fileCount": 0,
-  "files": []
+  "fileCount": 6,
+  "files": [
+    {
+      "fileName": "dte-mp-2024-r1-upgrade.pdf",
+      "bytes": 293365,
+      "sha256": "86417e27c6184a67eed4d5baad3962926d68544efe3f71100e49289f11175cd7",
+      "pdfTextCheck": "compressed_streams_check_with_ctrl_f",
+      "sourceUrl": "https://dte.mponline.gov.in/Quick%20Links/OnlineCounselling/2024/OPCL/BE/BE_FU_2024.pdf",
+      "downloadedAt": "2026-12-28T19:35:58.950Z",
+      "year": 2024,
+      "round": 1,
+      "notes": "First Round Upgrade 2024 (TFW and General Pool), based on JEE Common Merit Rank (34 pages)"
+    },
+    {
+      "fileName": "dte-mp-2024-r1.pdf",
+      "bytes": 180939,
+      "sha256": "aa6947843f4776e9cd87f37f18aae5c2b2e0311a252c7f3668791a85e517b548",
+      "pdfTextCheck": "compressed_streams_check_with_ctrl_f",
+      "sourceUrl": "https://dte.mponline.gov.in/Quick%20Links/OnlineCounselling/2024/OPCL/BE/BE_RF_2024.pdf",
+      "downloadedAt": "2026-12-28T19:35:58.727Z",
+      "year": 2024,
+      "round": 1,
+      "notes": "First Round 2024, based on JEE Common Merit Rank (48 pages, published 2024-08-13)"
+    },
+    {
+      "fileName": "dte-mp-2024-r2.pdf",
+      "bytes": 748997,
+      "sha256": "e8389013cb0d36b88a8f671ea672f5102a84edc07f39718ac6d5aaac347e69af",
+      "pdfTextCheck": "compressed_streams_check_with_ctrl_f",
+      "sourceUrl": "https://dte.mponline.gov.in/Quick%20Links/OnlineCounselling/2024/OPCL/BE/BE_SR_2024.pdf",
+      "downloadedAt": "2026-12-28T19:35:59.451Z",
+      "year": 2024,
+      "round": 2,
+      "notes": "Second Round 2024, based on JEE Main Common Merit Rank (43 pages, published 2024-09-03)"
+    },
+    {
+      "fileName": "dte-mp-2025-r1-upgrade.pdf",
+      "bytes": 126338,
+      "sha256": "97ff5bbbc859b36e77ea41b6267b9c5aa54a4fa00b182e7176499a03eb0b9423",
+      "pdfTextCheck": "compressed_streams_check_with_ctrl_f",
+      "sourceUrl": "https://dte.mponline.gov.in/Quick%20Links/OnlineCounselling/2025/OPCL/BE/BE_FU_2025.pdf",
+      "downloadedAt": "2026-12-28T19:35:59.627Z",
+      "year": 2025,
+      "round": 1,
+      "notes": "First Round Upgrade 2025 (TFW and General Pool), based on JEE Common Merit Rank (31 pages, published 2025-07-07)"
+    },
+    {
+      "fileName": "dte-mp-2025-r1.pdf",
+      "bytes": 198417,
+      "sha256": "4b01aa4adc74fb6fc7dad392eacbb6fbd999668c97fd25eca8fdc59eef84cc68",
+      "pdfTextCheck": "compressed_streams_check_with_ctrl_f",
+      "sourceUrl": "https://dte.mponline.gov.in/Quick%20Links/OnlineCounselling/2025/OPCL/BE/BE_RF_2025.pdf",
+      "downloadedAt": "2026-12-28T19:35:59.545Z",
+      "year": 2025,
+      "round": 1,
+      "notes": "First Round 2025, based on JEE Common Merit Rank (56 pages, published 2025-06-30)"
+    },
+    {
+      "fileName": "dte-mp-2025-r2.pdf",
+      "bytes": 243075,
+      "sha256": "affd1238705281ce6eb8ccdda6e2c297981eb9e4b527653b7aef851bb7a2a5b6",
+      "pdfTextCheck": "compressed_streams_check_with_ctrl_f",
+      "sourceUrl": "https://dte.mponline.gov.in/Quick%20Links/OnlineCounselling/2025/OPCL/BE/BE_SR_2025.pdf",
+      "downloadedAt": "2026-12-28T19:35:59.735Z",
+      "year": 2025,
+      "round": 2,
+      "notes": "Second Round 2025, based on JEE Main Common Merit Rank (71 pages, published 2025-07-21)"
+    }
+  ]
 }

@@ -63,11 +63,12 @@ async function runImport() {
     return;
   }
 
-  if (!process.env.DATABASE_URL) {
-    throw new Error("DATABASE_URL is not set in environment.");
+  const dbUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
+  if (!dbUrl) {
+    throw new Error("DATABASE_URL or DIRECT_URL is not set in environment.");
   }
 
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString: dbUrl });
   const adapter = new PrismaPg(pool);
   const prisma = new PrismaClient({ adapter });
 
@@ -101,6 +102,8 @@ async function runImport() {
         let programsUpserted = 0;
         let sourcesCreated = 0;
         let cutoffsUpserted = 0;
+
+          const preparedCutoffs = [];
 
         for (const { row } of rows) {
           // 1. Upsert College
@@ -235,40 +238,84 @@ async function runImport() {
             sourceIdByKey.set(sourceKey, sourceId);
           }
 
-          // 4. Upsert Cutoff
-          await tx.cutoff.upsert({
-            where: {
-              programId_year_round_category_quota_seatPool: {
-                programId,
-                year: row.year,
-                round: row.round,
-                category: row.category,
-                quota: row.quota,
-                seatPool: row.seat_pool,
-              },
-            },
-            update: {
-              sourceId,
-              counsellingAuthority: row.counselling_authority,
-              rankType: row.rank_type,
-              openingRank: row.opening_rank ?? null,
-              closingRank: row.closing_rank,
-            },
-            create: {
-              programId,
-              sourceId,
-              counsellingAuthority: row.counselling_authority,
-              year: row.year,
-              round: row.round,
-              category: row.category,
-              quota: row.quota,
-              seatPool: row.seat_pool,
-              rankType: row.rank_type,
-              openingRank: row.opening_rank ?? null,
-              closingRank: row.closing_rank,
+          // 4. Stage Cutoff for batched createMany / selective update
+          preparedCutoffs.push({
+            programId,
+            sourceId,
+            counsellingAuthority: row.counselling_authority,
+            year: row.year,
+            round: row.round,
+            category: row.category,
+            quota: row.quota,
+            seatPool: row.seat_pool,
+            rankType: row.rank_type,
+            openingRank: row.opening_rank ?? null,
+            closingRank: row.closing_rank,
+          });
+        }
+
+        const uniqueProgIds = [...new Set(preparedCutoffs.map((c) => c.programId))];
+        const existingCutoffs =
+          uniqueProgIds.length > 0
+            ? await tx.cutoff.findMany({
+                where: { programId: { in: uniqueProgIds } },
+                select: {
+                  id: true,
+                  programId: true,
+                  year: true,
+                  round: true,
+                  category: true,
+                  quota: true,
+                  seatPool: true,
+                  sourceId: true,
+                  counsellingAuthority: true,
+                  rankType: true,
+                  openingRank: true,
+                  closingRank: true,
+                },
+              })
+            : [];
+
+        const existingByKey = new Map(
+          existingCutoffs.map((c) => [
+            `${c.programId}|${c.year}|${c.round}|${c.category}|${c.quota}|${c.seatPool}`,
+            c,
+          ])
+        );
+
+        const toCreate = [];
+        const toUpdate = [];
+        for (const item of preparedCutoffs) {
+          const key = `${item.programId}|${item.year}|${item.round}|${item.category}|${item.quota}|${item.seatPool}`;
+          const prev = existingByKey.get(key);
+          if (!prev) {
+            toCreate.push(item);
+          } else if (
+            prev.sourceId !== item.sourceId ||
+            prev.counsellingAuthority !== item.counsellingAuthority ||
+            prev.rankType !== item.rankType ||
+            prev.openingRank !== item.openingRank ||
+            prev.closingRank !== item.closingRank
+          ) {
+            toUpdate.push({ id: prev.id, item });
+          }
+          cutoffsUpserted += 1;
+        }
+
+        if (toCreate.length > 0) {
+          await tx.cutoff.createMany({ data: toCreate });
+        }
+        for (const { id, item } of toUpdate) {
+          await tx.cutoff.update({
+            where: { id },
+            data: {
+              sourceId: item.sourceId,
+              counsellingAuthority: item.counsellingAuthority,
+              rankType: item.rankType,
+              openingRank: item.openingRank,
+              closingRank: item.closingRank,
             },
           });
-          cutoffsUpserted += 1;
         }
 
         if (replaceDemo) {
@@ -291,7 +338,7 @@ async function runImport() {
           cutoffsUpserted,
         };
       },
-      { timeout: 60_000 }
+      { timeout: 120_000 }
     );
 
     console.log("Import completed:");

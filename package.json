@@ -11,6 +11,7 @@
     "test:db": "vitest run --config vitest.db.config.mts",
     "test:e2e": "playwright test",
     "backtest": "node scripts/backtest.mjs",
+    "parse:cutoffs": "node scripts/parse-dte-pdf.mjs",
     "import:cutoffs": "node scripts/import-cutoffs.mjs",
     "raw:manifest": "node scripts/manifest-pdfs.mjs",
     "postinstall": "prisma generate"
@@ -38,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.7",
+    "pdfjs-dist": "^6.5.438",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.1.2"
