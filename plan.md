@@ -181,18 +181,17 @@ Module 0 (DB & Git Sync)
 **Priority:** Tier 2 (Hiring Bar Proof) | **Why it matters:** Automated tests + green CI badges show engineering discipline before you say a word in an interview.
 
 ### Tasks
-- [ ] **Clean up test runner configuration (`package.json` / Vitest or Node test)**
-  - Eliminate the `MODULE_TYPELESS_PACKAGE_JSON` warnings during `npm test` (either adopt Vitest for clean TS + alias `@/` resolution, or configure Node test runner cleanly).
-- [ ] **Add API Route Handler & Auth RBAC integration tests (`tests/api-*.test.mjs` or `.test.ts`)**
-  - Test `POST /api/auth/signup`: `400` bad input, `200` valid creation, `409` duplicate email, `429` rate limit.
-  - Test `POST /api/predictor`: `400` invalid branches/rank, `200` structured recommendations and true-100 scores.
-  - Test `GET/POST/PATCH/DELETE /api/saved-routes` and `/reorder`: `401` when unauthenticated, ownership isolation (`user A` cannot mutate `user B` rows).
-  - Test `/api/admin/**`: `401` anonymous, `403` authenticated `STUDENT`, `201`/`200` authenticated `ADMIN`, plus `openingRank > closingRank` (`400`) and shared `DataSource` isolation.
-- [ ] **Add Playwright E2E smoke test (`tests/e2e/smoke.spec.ts`)**
-  - Automate critical user journey: Landing (`/`) → Explorer (`/colleges`) filter & detail → Predictor (`/predictor`) submit → Compare (`/compare`) 2 routes → Signup/Login → Save & reorder on Dashboard (`/dashboard`).
-- [ ] **Add GitHub Actions CI workflow (`.github/workflows/ci.yml`)**
-  - Trigger on `push` and `pull_request` to `main`.
-  - Steps: checkout → Node 22/24 setup with npm cache → `npm ci` → `npx prisma generate` → `npm test` → `npm run lint` → `npx tsc --noEmit` → `npm run build` (using dummy build-time env vars or ephemeral Postgres service container for DB integration tests).
+- [x] **Clean up test runner configuration (`package.json` / Vitest)**
+  - Eliminated `MODULE_TYPELESS_PACKAGE_JSON` warnings by migrating unit, API, and PostgreSQL integration suites to Vitest (`vitest.config.mts` and `vitest.db.config.mts`) with native TypeScript and `@/` path alias resolution.
+- [x] **Add API Route Handler & Auth RBAC integration tests (`tests/api/*.test.ts`)**
+  - Tested `POST /api/auth/signup`: `400` bad input/JSON, `200` valid creation, `409` duplicate email, `429` rate limit with `Retry-After`.
+  - Tested `POST /api/predictor`: `400` invalid branches/rank, `200` structured recommendations and true-100 scores.
+  - Tested `GET/POST/PATCH/DELETE /api/saved-routes` and `/reorder`: `401` when unauthenticated, ownership isolation (`user A` cannot mutate `user B` rows), and atomic permutation validation.
+  - Tested `/api/admin/**`: `401` anonymous, `403` authenticated `STUDENT`, `201`/`200` authenticated `ADMIN`, `openingRank > closingRank` (`400`), shared `DataSource` clone isolation, and catalog cache invalidation.
+- [x] **Add Playwright E2E smoke test (`tests/e2e/smoke.spec.ts`)**
+  - Automated critical user journey: Landing (`/`) → Explorer (`/colleges`) URL filter & detail + Browser Back → Predictor (`/predictor`) submit → Compare (`/compare`) 2 routes → Signup/Login → Save, reorder, note & persist on Dashboard (`/dashboard`) → Dashboard shortlist compare.
+- [x] **Add GitHub Actions CI workflow (`.github/workflows/ci.yml`)**
+  - Triggers on `push` and `pull_request` to `main` with an ephemeral `postgres:16-alpine` service container running `prisma generate`, `npm test`, `prisma migrate deploy` + `seed`, `npm run test:db`, `npm run lint`, `npx tsc --noEmit`, `npm run build`, and Playwright `npm run test:e2e`.
 
 ### Verification
 - Push branch / open PR -> GitHub Actions CI passes 100% green (`test`, `lint`, `tsc`, `build`).

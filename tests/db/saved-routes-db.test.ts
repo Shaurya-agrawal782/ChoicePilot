@@ -1,15 +1,15 @@
-import test from "node:test";
+import { afterAll, test } from "vitest";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
-import { validateReorderProgramIds } from "../../lib/choice-list.ts";
-import { findUserSavedRoutes } from "../../lib/queries/v1-cutoffs.ts";
+import { validateReorderProgramIds } from "@/lib/choice-list";
+import { findUserSavedRoutes } from "@/lib/queries/v1-cutoffs";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error(
-    "DATABASE_URL must be set when running tests/db/*.test.mjs."
+    "DATABASE_URL must be set when running tests/db/*.test.ts."
   );
 }
 
@@ -17,7 +17,7 @@ const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-test.after(async () => {
+afterAll(async () => {
   await prisma.$disconnect();
   await pool.end();
 });
@@ -46,7 +46,6 @@ test("SavedRoute priority ordering, note edits, reorder transaction, and delete 
 
     const [p0, p1, p2] = programs.map((p) => p.id);
 
-    // 1. Sequential appends produce orderIndex 0, 1, 2
     for (const [idx, programId] of [p0, p1, p2].entries()) {
       const created = await prisma.$transaction(async (tx) => {
         const agg = await tx.savedRoute.aggregate({
@@ -76,7 +75,6 @@ test("SavedRoute priority ordering, note edits, reorder transaction, and delete 
     );
     assert.equal(initial[0].note, "Initial top choice");
 
-    // 2. Note update persists
     await prisma.savedRoute.update({
       where: {
         userId_programId: { userId: user.id, programId: p1 },
@@ -84,7 +82,6 @@ test("SavedRoute priority ordering, note edits, reorder transaction, and delete 
       data: { note: "Backup if hostel is included" },
     });
 
-    // 3. Reorder permutation [p2, p0, p1] persists atomically
     await prisma.$transaction(async (tx) => {
       const existing = await tx.savedRoute.findMany({
         where: { userId: user.id },
@@ -100,7 +97,7 @@ test("SavedRoute priority ordering, note edits, reorder transaction, and delete 
       await Promise.all(
         [p2, p0, p1].map((programId, index) =>
           tx.savedRoute.update({
-            where: { id: idByProgram.get(programId) },
+            where: { id: idByProgram.get(programId)! },
             data: { orderIndex: index },
           })
         )
@@ -118,7 +115,6 @@ test("SavedRoute priority ordering, note edits, reorder transaction, and delete 
     );
     assert.equal(reordered[2].note, "Backup if hostel is included");
 
-    // 4. Delete middle item (p0) and compact remaining orderIndex to [0, 1]
     await prisma.$transaction(async (tx) => {
       const deleted = await tx.savedRoute.deleteMany({
         where: { userId: user.id, programId: p0 },

@@ -1,11 +1,11 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
   buildChoiceListCsv,
   escapeCsvCell,
   moveItemInList,
   validateReorderProgramIds,
-} from "../lib/choice-list.ts";
+} from "@/lib/choice-list";
 
 test("moveItemInList reorders items cleanly without mutating the source array", () => {
   const original = ["p1", "p2", "p3", "p4"];
@@ -16,7 +16,6 @@ test("moveItemInList reorders items cleanly without mutating the source array", 
   const movedUp = moveItemInList(movedDown, 3, 1);
   assert.deepEqual(movedUp, ["p2", "p4", "p3", "p1"]);
 
-  // Out-of-bounds or no-op moves return a shallow copy unchanged
   assert.deepEqual(moveItemInList(original, -1, 2), original);
   assert.deepEqual(moveItemInList(original, 0, 9), original);
   assert.deepEqual(moveItemInList(original, 2, 2), original);
@@ -55,7 +54,6 @@ test("escapeCsvCell quotes commas/newlines and neutralizes formula injection pre
   assert.equal(escapeCsvCell('Indore, "MP"'), '"Indore, ""MP"""');
   assert.equal(escapeCsvCell("line1\nline2"), '"line1\nline2"');
 
-  // Spreadsheet formula-injection prefixes (=, +, -, @, tab, CR)
   assert.equal(escapeCsvCell("=cmd|'/C calc'!A0"), "'=cmd|'/C calc'!A0");
   assert.equal(escapeCsvCell("+SUM(A1:A2)"), "'+SUM(A1:A2)");
   assert.equal(escapeCsvCell("-1+1"), "'-1+1");

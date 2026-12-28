@@ -1,31 +1,98 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import type {
+  BranchCode,
+  Category,
+  CollegeType,
+  ConfidenceLevel,
+  DomicileQuota,
+  ExamType,
+  SeatPool,
+} from "@prisma/client";
 import {
   findComparePrograms,
   findPredictorPrograms,
   findUserSavedRoutes,
-} from "../lib/queries/v1-cutoffs.ts";
-import { calculateMatch } from "../lib/recommendation-engine/calculate-match.ts";
+  type V1CutoffWhere,
+} from "@/lib/queries/v1-cutoffs";
+import {
+  calculateMatch,
+  type ProgrammeForScoring,
+} from "@/lib/recommendation-engine/calculate-match";
 
-function matchesCutoffFilter(cutoff, where) {
-  if (!where) return true;
-  return Object.entries(where).every(([key, value]) => cutoff[key] === value);
+interface FixtureCutoff {
+  category: Category;
+  quota: DomicileQuota;
+  seatPool: SeatPool;
+  year: number;
+  round: number;
+  closingRank: number;
+  source: { confidence: ConfidenceLevel } | null;
 }
 
-/**
- * In-memory Prisma-like DB that executes the passed `where`, `include.cutoffs.where`,
- * and `take` arguments directly against cutoff fixtures.
- */
-function createInMemoryDb(programsFixture, savedRoutesFixture) {
-  const captured = {
+interface FixtureProgram {
+  id: string;
+  branchCode: BranchCode;
+  branchName: string;
+  degree: string;
+  examAccepted: ExamType;
+  annualFee: number | null;
+  averagePackage: number | null;
+  highestPackage: number | null;
+  college: {
+    id: string;
+    name: string;
+    slug: string;
+    city: string;
+    state: string;
+    type: CollegeType;
+  };
+  cutoffs: FixtureCutoff[];
+}
+
+interface FixtureSavedRoute {
+  id: string;
+  userId: string;
+  programId: string;
+  note: string | null;
+  orderIndex: number;
+  createdAt: Date;
+}
+
+function matchesCutoffFilter(
+  cutoff: FixtureCutoff,
+  where?: V1CutoffWhere
+): boolean {
+  if (!where) return true;
+  return (
+    cutoff.category === where.category &&
+    cutoff.quota === where.quota &&
+    cutoff.seatPool === where.seatPool &&
+    cutoff.year === where.year &&
+    cutoff.round === where.round
+  );
+}
+
+function createInMemoryDb(
+  programsFixture: FixtureProgram[],
+  savedRoutesFixture: FixtureSavedRoute[]
+) {
+  const captured: {
+    predictorWhere: V1CutoffWhere | null;
+    compareIncludeWhere: V1CutoffWhere | null;
+    savedIncludeWhere: V1CutoffWhere | null;
+  } = {
     predictorWhere: null,
     compareIncludeWhere: null,
     savedIncludeWhere: null,
   };
 
-  function filterProgramCutoffs(program, cutoffsInclude) {
+  function filterProgramCutoffs(
+    program: FixtureProgram,
+    cutoffsInclude?: { where: V1CutoffWhere; take: number }
+  ) {
     const where = cutoffsInclude?.where;
     const filtered = program.cutoffs.filter((c) => matchesCutoffFilter(c, where));
     const take = cutoffsInclude?.take ?? filtered.length;
@@ -35,7 +102,21 @@ function createInMemoryDb(programsFixture, savedRoutesFixture) {
   return {
     captured,
     program: {
-      async findMany(args) {
+      async findMany(args: {
+        where: {
+          branchCode?: { in: BranchCode[] };
+          id?: { in: string[] };
+          cutoffs?: { some: V1CutoffWhere };
+        };
+        include: {
+          college: true;
+          cutoffs: {
+            where: V1CutoffWhere;
+            include: { source: true };
+            take: number;
+          };
+        };
+      }) {
         if (args.where?.cutoffs?.some) {
           captured.predictorWhere = args.where.cutoffs.some;
         } else {
@@ -51,7 +132,7 @@ function createInMemoryDb(programsFixture, savedRoutesFixture) {
           }
           if (args.where?.cutoffs?.some) {
             const hasSome = prog.cutoffs.some((c) =>
-              matchesCutoffFilter(c, args.where.cutoffs.some)
+              matchesCutoffFilter(c, args.where.cutoffs!.some)
             );
             if (!hasSome) return false;
           }
@@ -65,14 +146,28 @@ function createInMemoryDb(programsFixture, savedRoutesFixture) {
       },
     },
     savedRoute: {
-      async findMany(args) {
+      async findMany(args: {
+        where: { userId: string };
+        include: {
+          program: {
+            include: {
+              college: true;
+              cutoffs: {
+                where: V1CutoffWhere;
+                take: number;
+              };
+            };
+          };
+        };
+        orderBy: Array<{ orderIndex: "asc" } | { createdAt: "asc" }>;
+      }) {
         const cutoffInclude = args.include?.program?.include?.cutoffs;
         captured.savedIncludeWhere = cutoffInclude?.where ?? null;
 
         return savedRoutesFixture
           .filter((sr) => sr.userId === args.where.userId)
           .map((sr) => {
-            const prog = programsFixture.find((p) => p.id === sr.programId);
+            const prog = programsFixture.find((p) => p.id === sr.programId)!;
             return {
               ...sr,
               program: {
@@ -86,24 +181,28 @@ function createInMemoryDb(programsFixture, savedRoutesFixture) {
   };
 }
 
-function buildFixtures() {
+function buildFixtures(): {
+  programs: FixtureProgram[];
+  savedRoutes: FixtureSavedRoute[];
+} {
   const college = {
     id: "col-lnct",
     name: "LNCT Bhopal",
     slug: "lnct-bhopal",
     city: "Bhopal",
     state: "Madhya Pradesh",
-    type: "PRIVATE",
+    type: "PRIVATE" as CollegeType,
   };
 
-  // Put FEMALE and ALL_INDIA BEFORE MP_DOMICILE + OPEN so missing filters would pick wrong rows
-  const cseProgram = {
+  const cseProgram: FixtureProgram = {
     id: "prog-cse",
     branchCode: "CSE",
     branchName: "Computer Science Engineering",
     degree: "B.Tech",
+    examAccepted: "JEE_MAIN",
     annualFee: 120000,
     averagePackage: 5.2,
+    highestPackage: 18.0,
     college,
     cutoffs: [
       {
@@ -136,14 +235,15 @@ function buildFixtures() {
     ],
   };
 
-  // Programme with ONLY a FEMALE cutoff in GENERAL/2025/R1
-  const femaleOnlyProgram = {
+  const femaleOnlyProgram: FixtureProgram = {
     id: "prog-aiml-female-only",
     branchCode: "AIML",
     branchName: "AI & ML",
     degree: "B.Tech",
+    examAccepted: "JEE_MAIN",
     annualFee: 125000,
     averagePackage: 4.8,
+    highestPackage: 14.0,
     college,
     cutoffs: [
       {
@@ -158,9 +258,23 @@ function buildFixtures() {
     ],
   };
 
-  const savedRoutes = [
-    { id: "sr-1", userId: "user-1", programId: "prog-cse" },
-    { id: "sr-2", userId: "user-1", programId: "prog-aiml-female-only" },
+  const savedRoutes: FixtureSavedRoute[] = [
+    {
+      id: "sr-1",
+      userId: "user-1",
+      programId: "prog-cse",
+      note: null,
+      orderIndex: 0,
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+    },
+    {
+      id: "sr-2",
+      userId: "user-1",
+      programId: "prog-aiml-female-only",
+      note: null,
+      orderIndex: 1,
+      createdAt: new Date("2026-01-02T00:00:00Z"),
+    },
   ];
 
   return { programs: [cseProgram, femaleOnlyProgram], savedRoutes };
@@ -172,17 +286,15 @@ test("predictor query uses only quota=MP_DOMICILE and seatPool=OPEN when OPEN an
 
   const result = await findPredictorPrograms(db, ["CSE", "AIML"], "GENERAL");
 
-  assert.equal(db.captured.predictorWhere.quota, "MP_DOMICILE");
-  assert.equal(db.captured.predictorWhere.seatPool, "OPEN");
+  assert.equal(db.captured.predictorWhere?.quota, "MP_DOMICILE");
+  assert.equal(db.captured.predictorWhere?.seatPool, "OPEN");
 
-  // femaleOnlyProgram has no OPEN cutoff so it must not be returned
   assert.equal(result.length, 1);
   assert.equal(result[0].id, "prog-cse");
   assert.equal(result[0].cutoffs.length, 1);
   assert.equal(result[0].cutoffs[0].closingRank, 45000);
 
-  // Scoring at rank 62000 (within FEMALE 65000, outside OPEN 1.25x = 56250) yields zero matches
-  const forScoring = result.map((p) => ({
+  const forScoring: ProgrammeForScoring[] = result.map((p) => ({
     id: p.id,
     branchCode: p.branchCode,
     branchName: p.branchName,
@@ -223,15 +335,15 @@ test("compare page query uses only quota=MP_DOMICILE and seatPool=OPEN", async (
     "GENERAL"
   );
 
-  assert.equal(db.captured.compareIncludeWhere.quota, "MP_DOMICILE");
-  assert.equal(db.captured.compareIncludeWhere.seatPool, "OPEN");
+  assert.equal(db.captured.compareIncludeWhere?.quota, "MP_DOMICILE");
+  assert.equal(db.captured.compareIncludeWhere?.seatPool, "OPEN");
 
   const cse = result.find((p) => p.id === "prog-cse");
   const femaleOnly = result.find((p) => p.id === "prog-aiml-female-only");
 
-  assert.equal(cse.cutoffs.length, 1);
-  assert.equal(cse.cutoffs[0].closingRank, 45000);
-  assert.equal(femaleOnly.cutoffs.length, 0);
+  assert.equal(cse?.cutoffs.length, 1);
+  assert.equal(cse?.cutoffs[0].closingRank, 45000);
+  assert.equal(femaleOnly?.cutoffs.length, 0);
 });
 
 test("saved-routes API and dashboard query use only quota=MP_DOMICILE and seatPool=OPEN", async () => {
@@ -240,8 +352,8 @@ test("saved-routes API and dashboard query use only quota=MP_DOMICILE and seatPo
 
   const result = await findUserSavedRoutes(db, "user-1");
 
-  assert.equal(db.captured.savedIncludeWhere.quota, "MP_DOMICILE");
-  assert.equal(db.captured.savedIncludeWhere.seatPool, "OPEN");
+  assert.equal(db.captured.savedIncludeWhere?.quota, "MP_DOMICILE");
+  assert.equal(db.captured.savedIncludeWhere?.seatPool, "OPEN");
 
   assert.equal(result.length, 2);
   const cseRoute = result.find((r) => r.programId === "prog-cse");
@@ -249,9 +361,9 @@ test("saved-routes API and dashboard query use only quota=MP_DOMICILE and seatPo
     (r) => r.programId === "prog-aiml-female-only"
   );
 
-  assert.equal(cseRoute.program.cutoffs.length, 1);
-  assert.equal(cseRoute.program.cutoffs[0].closingRank, 45000);
-  assert.equal(femaleOnlyRoute.program.cutoffs.length, 0);
+  assert.equal(cseRoute?.program.cutoffs.length, 1);
+  assert.equal(cseRoute?.program.cutoffs[0].closingRank, 45000);
+  assert.equal(femaleOnlyRoute?.program.cutoffs.length, 0);
 });
 
 test("all four v1 query call sites delegate to v1-cutoffs helpers", () => {
@@ -278,4 +390,3 @@ test("all four v1 query call sites delegate to v1-cutoffs helpers", () => {
   assert.match(savedApiSrc, /\bfindUserSavedRoutes\(/);
   assert.match(dashboardSrc, /\bfindUserSavedRoutes\(/);
 });
-

@@ -1,7 +1,7 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { parseCsv } from "../lib/import/csv-parser.ts";
-import { parseAndValidateCutoffCsv } from "../lib/import/cutoff-row.ts";
+import { parseCsv } from "@/lib/import/csv-parser";
+import { parseAndValidateCutoffCsv } from "@/lib/import/cutoff-row";
 
 const HEADER =
   "college_name,college_slug,city,state,college_type,branch_code,branch_name,degree,duration_years,exam_accepted,annual_fee,average_package,highest_package,placement_year,counselling_authority,year,round,category,quota,seat_pool,rank_type,opening_rank,closing_rank,source_title,source_url,source_type,confidence,source_sha256,source_downloaded_at,source_notes";

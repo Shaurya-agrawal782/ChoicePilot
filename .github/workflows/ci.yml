@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Test, Lint, Typecheck, Build & E2E
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: choicepilot
+          POSTGRES_PASSWORD: choicepilot_dev
+          POSTGRES_DB: choicepilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U choicepilot -d choicepilot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://choicepilot:choicepilot_dev@localhost:5432/choicepilot
+      DIRECT_URL: postgresql://choicepilot:choicepilot_dev@localhost:5432/choicepilot
+      AUTH_SECRET: ci-choicepilot-test-secret-minimum-32-chars
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Run unit and API route tests
+        run: npm test
+
+      - name: Deploy migrations and seed PostgreSQL
+        run: |
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - name: Run PostgreSQL integration tests
+        run: npm run test:db
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Build production Next.js app
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E smoke test
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

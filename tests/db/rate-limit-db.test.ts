@@ -1,14 +1,14 @@
-import test from "node:test";
+import { afterAll, test } from "vitest";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
-import { checkRateLimit } from "../../lib/rate-limit.ts";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error(
-    "DATABASE_URL must be set when running tests/db/*.test.mjs."
+    "DATABASE_URL must be set when running tests/db/*.test.ts."
   );
 }
 
@@ -16,7 +16,7 @@ const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-test.after(async () => {
+afterAll(async () => {
   await prisma.$disconnect();
   await pool.end();
 });
@@ -45,7 +45,6 @@ test("PostgreSQL RateLimitBucket enforces quota across instances and resets afte
     assert.equal(blocked.backend, "postgres");
     assert.equal(blocked.retryAfterSeconds, 50);
 
-    // Once the window expires, the counter resets cleanly
     const reset = await checkRateLimit(key, 2, 60_000, {
       db: prisma,
       now: t0 + 60_001,
