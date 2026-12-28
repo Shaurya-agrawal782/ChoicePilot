@@ -31,7 +31,5 @@
 * `--color-warning` (`#C85A32`): High risk/warning status (Reds)
 
 > [!IMPORTANT]
-> - Actual UI components and sections (e.g. Navbar, Hero, Predictor, etc.) have NOT been built yet.
-> - Do not build visual components yet.
 > - Do not use stock campus imagery in the hero.
 > - Do not add excessive animations or template-like SaaS sections.
