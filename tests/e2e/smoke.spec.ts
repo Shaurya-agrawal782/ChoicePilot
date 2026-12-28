@@ -34,8 +34,7 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await expect(page).toHaveURL(/\/colleges$/);
 
   // 2. Explorer URL-synced filter -> detail -> Browser Back restores filters
-  const citySelect = page.locator("select").first();
-  await citySelect.selectOption("Indore");
+  await page.getByLabel("City").selectOption("Indore");
   await page.getByRole("button", { name: "Apply Filters" }).click();
 
   await expect(page).toHaveURL(/city=Indore/);
@@ -57,9 +56,9 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
 
   // 3. Predictor submit -> Compare 2 routes
   await page.goto("/predictor");
-  await page.locator("#pred-rank").fill("42000");
-  await page.locator("#pred-pref1").selectOption("CSE");
-  await page.locator("#pred-submit").click();
+  await page.locator("#pred-rank >> visible=true").fill("42000");
+  await page.locator("#pred-pref1 >> visible=true").selectOption("CSE");
+  await page.locator("#pred-submit >> visible=true").click();
 
   await expect(
     page.getByText(/Based on MP-domicile, Open-pool cutoffs only/i)
@@ -95,9 +94,9 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
 
   // 5. Save 2 routes from Predictor -> Dashboard reorder & note persistence -> Compare shortlist
   await page.goto("/predictor");
-  await page.locator("#pred-rank").fill("42000");
-  await page.locator("#pred-pref1").selectOption("CSE");
-  await page.locator("#pred-submit").click();
+  await page.locator("#pred-rank >> visible=true").fill("42000");
+  await page.locator("#pred-pref1 >> visible=true").selectOption("CSE");
+  await page.locator("#pred-submit >> visible=true").click();
 
   const saveButtons = page.getByRole("button", { name: "Save Route" });
   await expect(saveButtons.first()).toBeVisible();

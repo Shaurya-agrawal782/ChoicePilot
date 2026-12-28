@@ -286,6 +286,7 @@ export default function ChoiceListClient({
               href={`/compare?programs=${encodeURIComponent(
                 compareIds.join(",")
               )}&source=dashboard`}
+              prefetch={false}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider rounded-full bg-primary text-surface hover:bg-primary/90 transition-colors"
             >
               Compare Selected ({compareIds.length})
@@ -430,6 +431,7 @@ export default function ChoiceListClient({
                           <textarea
                             rows={2}
                             maxLength={500}
+                            aria-label={`Counselling note for ${program.college.name} ${program.branchCode}`}
                             placeholder="Add personal counselling note (e.g. hostel preference, scholarship note)…"
                             value={noteDraft}
                             onChange={(e) => setNoteDraft(e.target.value)}

@@ -9,6 +9,9 @@ build
 !.env.docker.example
 data/raw/*.pdf
 coverage
+playwright-report
+test-results
+docs/media
 scratch
 *.tsbuildinfo
 npm-debug.log*

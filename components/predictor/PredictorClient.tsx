@@ -1013,6 +1013,7 @@ export default function PredictorClient({
               </button>
               <Link
                 href={`/compare?${compareParams.toString()}`}
+                prefetch={false}
                 className="inline-flex items-center justify-center px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors"
               >
                 Compare Selected Routes

@@ -45,8 +45,8 @@ Module 0 (DB & Git Sync)
 - [ ] **Verify Neon connection strings in `.env`**
   - Set `DATABASE_URL` to the **pooled** Neon string (used by `lib/prisma.ts`).
   - Set `DIRECT_URL` to the **non-pooler** Neon string (used by `prisma.config.ts` for CLI/migrations).
-- [~] **Apply pending schema migration & verify DB state**
-  - Deployed `prisma/migrations/20261130155400_add_cutoff_pool_quota_provenance/migration.sql` + `prisma db seed` against local Docker Postgres (`localhost:5432`); still pending against remote Neon DB once reachable.
+- [x] **Apply pending schema migration & verify DB state**
+  - Applied all 6 Prisma migrations (`20261130155400_add_cutoff_pool_quota_provenance`, `20261228152000_add_saved_route_order_index`, `20261228160000_add_rate_limit_bucket`) and `prisma db seed` against both local Docker Postgres (`localhost:5432`) and the active `.env` Neon database (`Database schema is up to date!`).
 - [x] **Commit existing local improvements cleanly**
   - Grouped local bug fixes/security, pool/quota schema + importer, Docker/health scaffolding, and docs into clean commits on `main`.
 

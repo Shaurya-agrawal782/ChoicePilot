@@ -48,8 +48,11 @@ export default function CollegeFilters({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* Search */}
         <div className="xl:col-span-2">
-          <label className={labelClass}>Search</label>
+          <label htmlFor="filter-search" className={labelClass}>
+            Search
+          </label>
           <input
+            id="filter-search"
             type="text"
             placeholder="College name or city…"
             value={filters.search}
@@ -60,8 +63,11 @@ export default function CollegeFilters({
 
         {/* City */}
         <div>
-          <label className={labelClass}>City</label>
+          <label htmlFor="filter-city" className={labelClass}>
+            City
+          </label>
           <select
+            id="filter-city"
             value={filters.city}
             onChange={(e) => set("city", e.target.value)}
             className={inputClass}
@@ -77,8 +83,11 @@ export default function CollegeFilters({
 
         {/* Type */}
         <div>
-          <label className={labelClass}>Type</label>
+          <label htmlFor="filter-type" className={labelClass}>
+            Type
+          </label>
           <select
+            id="filter-type"
             value={filters.type}
             onChange={(e) => set("type", e.target.value)}
             className={inputClass}
@@ -94,8 +103,11 @@ export default function CollegeFilters({
 
         {/* Branch */}
         <div>
-          <label className={labelClass}>Branch</label>
+          <label htmlFor="filter-branch" className={labelClass}>
+            Branch
+          </label>
           <select
+            id="filter-branch"
             value={filters.branch}
             onChange={(e) => set("branch", e.target.value)}
             className={inputClass}
@@ -111,8 +123,11 @@ export default function CollegeFilters({
 
         {/* Max Fee */}
         <div>
-          <label className={labelClass}>Max Annual Fee (₹)</label>
+          <label htmlFor="filter-max-fee" className={labelClass}>
+            Max Annual Fee (₹)
+          </label>
           <input
+            id="filter-max-fee"
             type="number"
             placeholder="e.g. 100000"
             value={filters.maxFee}
