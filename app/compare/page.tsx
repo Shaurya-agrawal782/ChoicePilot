@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Category, BranchCode } from "@prisma/client";
+import { Category, BranchCode, DomicileQuota, SeatPool } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
 import ScoreBar from "@/components/ui/ScoreBar";
 import { formatFee } from "@/lib/formatters";
 import {
   BAND_CONFIG,
+  CONFIDENCE_BADGE_MAP,
   EXAM_LABELS,
   PRIORITY_OPTIONS,
+  RANK_TYPE_LABELS,
   TYPE_COLORS,
   TYPE_LABELS,
 } from "@/lib/constants";
 import {
+  describeCutoffPoolNotice,
   findComparePrograms,
+  toCutoffPoints,
   V1_POOL_NOTICE,
+  V1_QUOTA,
+  V1_SEAT_POOL,
   type ProgramWithV1Cutoff,
 } from "@/lib/queries/v1-cutoffs";
 import {
@@ -31,6 +37,8 @@ export const metadata: Metadata = {
 const VALID_PRIORITIES = new Set<string>(PRIORITY_OPTIONS.map((p) => p.value));
 const VALID_BRANCHES = new Set<string>(Object.values(BranchCode));
 const VALID_CATEGORIES = new Set<string>(Object.values(Category));
+const VALID_QUOTAS = new Set<string>(Object.values(DomicileQuota));
+const VALID_POOLS = new Set<string>(Object.values(SeatPool));
 
 function CompareEmptyState({
   backUrl,
@@ -334,6 +342,8 @@ export default async function ComparePage({
     maxFee?: string;
     priority?: string;
     category?: string;
+    quota?: string;
+    seatPool?: string;
     source?: string;
   }>;
 }) {
@@ -345,10 +355,14 @@ export default async function ComparePage({
     maxFee = "",
     priority = "BALANCED",
     category = "GENERAL",
+    quota = V1_QUOTA,
+    seatPool = V1_SEAT_POOL,
     source = "",
   } = await searchParams;
 
   const isFromDashboard = source === "dashboard";
+  const quotaVal = VALID_QUOTAS.has(quota) ? (quota as DomicileQuota) : V1_QUOTA;
+  const seatPoolVal = VALID_POOLS.has(seatPool) ? (seatPool as SeatPool) : V1_SEAT_POOL;
   const backParams = new URLSearchParams();
   if (rank) backParams.set("rank", rank);
   if (branches) backParams.set("branches", branches);
@@ -356,6 +370,8 @@ export default async function ComparePage({
   if (maxFee) backParams.set("maxFee", maxFee);
   if (priority && VALID_PRIORITIES.has(priority)) backParams.set("priority", priority);
   if (category && VALID_CATEGORIES.has(category)) backParams.set("category", category);
+  if (quotaVal !== V1_QUOTA) backParams.set("quota", quotaVal);
+  if (seatPoolVal !== V1_SEAT_POOL) backParams.set("seatPool", seatPoolVal);
   const backQuery = backParams.toString();
   const backUrl = isFromDashboard
     ? "/dashboard"
@@ -391,7 +407,8 @@ export default async function ComparePage({
   const fetchedPrograms = await findComparePrograms(
     prisma,
     programIds,
-    categoryVal
+    categoryVal,
+    { quota: quotaVal, seatPool: seatPoolVal }
   );
 
   // Preserve requested program order
@@ -441,8 +458,7 @@ export default async function ComparePage({
         state: p.college.state,
         type: p.college.type,
       },
-      closingRank: p.cutoffs[0].closingRank,
-      sourceConfidence: p.cutoffs[0].source?.confidence ?? null,
+      cutoffs: toCutoffPoints(p.cutoffs),
     }));
 
   if (forScoring.length < 2) {
@@ -557,7 +573,7 @@ export default async function ComparePage({
         <div className="mt-5 flex items-start gap-2.5 bg-border/30 border border-border rounded-lg px-4 py-3 max-w-2xl">
           <span className="text-muted shrink-0 mt-px">⚠</span>
           <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
-            {V1_POOL_NOTICE}
+            {describeCutoffPoolNotice(quotaVal, seatPoolVal)}
           </p>
         </div>
       </div>
@@ -577,13 +593,32 @@ export default async function ComparePage({
                 className="bg-surface border border-border rounded-2xl p-6 shadow-sm flex flex-col justify-between"
               >
                 <div>
-                  {/* Badge */}
-                  <div className="mb-4">
+                  {/* Badge & Source Trust */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <span
                       className={`data-label text-[9px] font-mono font-bold tracking-widest px-2.5 py-0.5 rounded border uppercase ${band.textClass} ${band.bgClass} ${band.borderClass}`}
                     >
                       {band.label}
                     </span>
+                    <div className="flex items-center gap-1.5">
+                      {rec.sourceConfidence && (
+                        <span
+                          className={`data-label text-[9px] font-mono font-semibold px-2 py-0.5 rounded border uppercase ${
+                            CONFIDENCE_BADGE_MAP[rec.sourceConfidence]?.className ??
+                            "text-muted bg-border/30 border-border"
+                          }`}
+                        >
+                          {CONFIDENCE_BADGE_MAP[rec.sourceConfidence]?.label ??
+                            rec.sourceConfidence}
+                        </span>
+                      )}
+                      <span className="data-label text-[9px] font-mono text-muted px-2 py-0.5 rounded border border-border/60 bg-paper uppercase">
+                        {rec.referenceYear
+                          ? `${rec.referenceYear} R${rec.referenceRound ?? 1}`
+                          : "Ref"}{" "}
+                        · {RANK_TYPE_LABELS[rec.rankType] ?? rec.rankType}
+                      </span>
+                    </div>
                   </div>
 
                   {/* College Name & details */}
@@ -655,15 +690,31 @@ export default async function ComparePage({
                       Score Breakdown
                     </span>
                     <div className="flex flex-col gap-1.5">
-                      <ScoreBar label="Cutoff" value={rec.scoreBreakdown.cutoffFit} max={35} />
-                      <ScoreBar label="Branch" value={rec.scoreBreakdown.branchFit} max={25} />
-                      <ScoreBar label="Budget" value={rec.scoreBreakdown.budgetFit} max={15} />
-                      <ScoreBar label="Location" value={rec.scoreBreakdown.locationFit} max={10} />
-                      <ScoreBar label="Placement" value={rec.scoreBreakdown.placementFit} max={10} />
-                      <ScoreBar label="Source" value={rec.scoreBreakdown.sourceTrust} max={5} />
-                      {rec.scoreBreakdown.priorityBonus > 0 && (
-                        <ScoreBar label="Priority" value={rec.scoreBreakdown.priorityBonus} max={5} />
-                      )}
+                      <ScoreBar
+                        label="Cutoff"
+                        value={rec.scoreBreakdown.cutoffFit}
+                        max={rec.scoreWeights.cutoffFit}
+                      />
+                      <ScoreBar
+                        label="Branch"
+                        value={rec.scoreBreakdown.branchFit}
+                        max={rec.scoreWeights.branchFit}
+                      />
+                      <ScoreBar
+                        label="Budget"
+                        value={rec.scoreBreakdown.budgetFit}
+                        max={rec.scoreWeights.budgetFit}
+                      />
+                      <ScoreBar
+                        label="Location"
+                        value={rec.scoreBreakdown.locationFit}
+                        max={rec.scoreWeights.locationFit}
+                      />
+                      <ScoreBar
+                        label="Placement"
+                        value={rec.scoreBreakdown.placementFit}
+                        max={rec.scoreWeights.placementFit}
+                      />
                     </div>
                   </div>
                 </div>

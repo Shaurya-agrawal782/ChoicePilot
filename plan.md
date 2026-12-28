@@ -89,20 +89,19 @@ Module 0 (DB & Git Sync)
 **Priority:** Tier 1 (Dealbreaker) | **Why it matters:** Interviewers will inspect `calculate-match.ts` line-by-line; clamping `105` to `100`, ignoring `2024`/Round 2, and inflating rank fit with `sourceTrust` are immediate red flags.
 
 ### Tasks
-- [ ] **Refactor score math to a true 100-point scale (`lib/recommendation-engine/calculate-match.ts`)**
-  - Remove `sourceTrust` from the numeric match score (display `sourceConfidence` and `fileSha256`/source link strictly as trust badges in UI).
-  - Rebalance weights so the maximum possible raw score equals **exactly 100** without silent clamping distortion (for example: `cutoffFit: 40`, `branchFit: 25`, `budgetFit: 15`, `locationFit: 10`, `placementFit: 10`, plus priority re-weighting that shifts or scales cleanly within `100`).
-- [ ] **Upgrade data query & scoring to multi-year + multi-round (`lib/queries/`)**
-  - Replace hardcoded `V1_YEAR = 2025, V1_ROUND = 1` in `lib/queries/v1-cutoffs.ts` with multi-year / multi-round cutoff aggregation (latest year's best/final round & Round 1, plus YoY trend vs previous year).
-  - Surface volatility warnings in `Recommendation.warnings` when a branch's closing rank tightened sharply year-over-year or fluctuated wildly between rounds.
-- [ ] **Support `RankType` & seat-pool clarity in Predictor + Compare**
-  - Update `app/api/predictor/route.ts`, `components/predictor/PredictorClient.tsx`, and `app/compare/page.tsx` so the user knows exact `RankType` (`CRL` vs `Category Rank`) expected for their selected category—or accepts separate `crlRank` / `categoryRank` inputs if PDFs mix rank types.
-  - Allow selecting eligible seat pool (`OPEN` default, optional `FEMALE` / `TFW` filter if data exists) and keep `quota`/`seatPool` strictly isolated in tests.
-- [ ] **Keep landing preview synchronized**
-  - Update `components/landing/RecommendationPreviewSection.tsx` and `components/landing/DecisionAtlasVisual.tsx` so the example breakdown matches the new true-100 scoring formula.
+- [x] **Refactor score math to a true 100-point scale (`lib/recommendation-engine/calculate-match.ts`)**
+  - Removed `sourceTrust` from numeric match scores (exposed `sourceConfidence`, `sourceTitle`, and safe `sourceUrl` strictly as UI badges).
+  - Defined `PRIORITY_WEIGHTS` whose component maximums always sum strictly to **100** (`BALANCED: 40/25/15/10/10`, `PLACEMENTS: 35/20/15/10/20`, `LOW_FEES: 35/20/25/10/10`, `BRANCH_FIRST: 35/35/12/8/10`) without silent clamping.
+- [x] **Upgrade data query & scoring to multi-year + multi-round (`lib/queries/`)**
+  - Replaced hardcoded `V1_YEAR = 2025, V1_ROUND = 1` in `lib/queries/v1-cutoffs.ts` with `buildCutoffWhere(category, quota, seatPool)` ordered `[{ year: "desc" }, { round: "asc" }]` and added `selectEffectiveCutoffSnapshot` in `calculate-match.ts`.
+  - Surfaces YoY tightening (`>= 15%`) and intra-year round volatility (`>= 20%`) warnings in `Recommendation.warnings`.
+- [x] **Support `RankType` & seat-pool clarity in Predictor + Compare**
+  - Updated `app/api/predictor/route.ts`, `app/predictor/page.tsx`, `components/predictor/PredictorClient.tsx`, and `app/compare/page.tsx` with `quota` (`MP_DOMICILE`, `ALL_INDIA`) and `seatPool` (`OPEN`, `FEMALE`, `TFW`) selectors, RankType helper guidance (`CRL` vs `Category Rank`), and strict cross-pool isolation tests.
+- [x] **Keep landing preview synchronized**
+  - Updated `components/landing/RecommendationPreviewSection.tsx` and `components/landing/DecisionAtlasVisual.tsx` so the example LNCT Bhopal CSE breakdown displays the synced true-100 score (`89 / 100`) and provenance badge without `Source Trust` points.
 
 ### Verification
-- Update `tests/core.test.mjs` and `tests/pool-isolation.test.mjs` to assert `sum(scoreBreakdown) === finalScore <= 100`, multi-year trend warnings, and pool isolation.
+- Updated `tests/unit/core.test.ts` and `tests/unit/pool-isolation.test.ts` asserting `sum(scoreBreakdown) === finalScore <= 100`, multi-year trend warnings, and strict pool isolation.
 
 ---
 
@@ -110,15 +109,12 @@ Module 0 (DB & Git Sync)
 **Priority:** Tier 1 (Biggest Interview Differentiator) | **Why it matters:** Proving your algorithm against real held-out data converts "I picked 85% and 125%" into *"I tested 2024 cutoffs against 2025 outcomes and calibrated the thresholds."*
 
 ### Tasks
-- [ ] **Build reproducible backtest script (`scripts/backtest.mjs`)**
-  - For every programme & category present in both **2024** and **2025**, run `calculateMatch` using **only 2024 cutoffs** across synthetic/representative student rank samples around historical closing ranks (and/or actual 2025 opening-to-closing intervals).
-  - Evaluate whether 2024 `SAFE`, `TARGET`, and `DREAM` classifications accurately predicted 2025 eligibility (`studentRank <= actual2025ClosingRank`).
-- [ ] **Measure & tune band thresholds**
-  - Compute per-band metrics: **Safe hit rate** (false-optimism rate should be very low), **Target capture rate**, **Dream reach rate**, and overall calibration across categories (`GENERAL`, `OBC`, `SC`, `ST`, `EWS`) and rounds.
-  - If Safe false-positives are high (e.g., due to rank inflation between 2024 and 2025), tune thresholds (or incorporate round-1 vs round-2 / multi-year safety buffer) and record **Before vs. After** metrics.
+- [x] **Build reproducible backtest engine & CLI script (`lib/recommendation-engine/backtest.ts` & `scripts/backtest.mjs`)**
+  - Aligns matching `(programId, category, quota, seatPool, rankType)` tuples across `baseYear` and `targetYear` (from DB or `--file <csv>`) and evaluates `calculateMatch` classifications (`SAFE`, `TARGET`, `DREAM`) against held-out `targetClosingRank` eligibility (`npm run backtest`).
+- [ ] **Measure & tune band thresholds (awaiting 2024+2025 PDF import)**
+  - Run `npm run backtest -- --sweep` once Module 1 verified 2024 & 2025 PDFs are imported to record per-band Safe/Target/Dream hit rates and calibrate `BandThresholds` if false-optimism exceeds target.
 - [ ] **Publish methodology & results**
-  - Add `"backtest": "node scripts/backtest.mjs"` to `package.json`.
-  - Document dataset size, test method, limitations, and exact accuracy metrics in `docs/BACKTEST_REPORT.md` and `README.md`.
+  - Add calibrated Before vs. After metrics and dataset methodology to `docs/BACKTEST_REPORT.md` and `README.md`.
 
 ### Verification
 - `npm run backtest` executes deterministically against DB (or exported verified CSV) and prints clean precision/coverage metrics per band.

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.mts",
     "test:e2e": "playwright test",
+    "backtest": "node scripts/backtest.mjs",
     "import:cutoffs": "node scripts/import-cutoffs.mjs",
     "raw:manifest": "node scripts/manifest-pdfs.mjs",
     "postinstall": "prisma generate"

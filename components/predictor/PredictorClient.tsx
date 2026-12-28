@@ -4,14 +4,18 @@ import { useState, useEffect, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import type { Category } from "@prisma/client";
+import type { Category, DomicileQuota, SeatPool } from "@prisma/client";
 import ScoreBar from "@/components/ui/ScoreBar";
-import { formatFee } from "@/lib/formatters";
+import { formatFee, isSafeHttpUrl } from "@/lib/formatters";
 import {
   BAND_CONFIG,
   BRANCH_OPTIONS,
   CATEGORY_OPTIONS,
+  CONFIDENCE_BADGE_MAP,
   PRIORITY_OPTIONS,
+  QUOTA_OPTIONS,
+  RANK_TYPE_LABELS,
+  SEAT_POOL_OPTIONS,
 } from "@/lib/constants";
 import type {
   ChanceBand,
@@ -27,6 +31,9 @@ interface PredictorResult {
   };
   counts: { dream: number; target: number; safe: number; total: number };
   category?: Category;
+  quota?: DomicileQuota;
+  seatPool?: SeatPool;
+  poolNotice?: string;
   notice: string;
 }
 
@@ -67,12 +74,39 @@ function RecommendationCard({
       {/* Header row */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-4 border-b border-border/50">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
             <span
               className={`data-label text-[9px] font-mono font-bold tracking-widest px-2 py-0.5 rounded border uppercase ${band.textClass} ${band.bgClass} ${band.borderClass}`}
             >
               {band.label}
             </span>
+            {rec.sourceConfidence && (
+              <span
+                className={`data-label text-[9px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded border uppercase ${
+                  CONFIDENCE_BADGE_MAP[rec.sourceConfidence]?.className ??
+                  "text-muted bg-border/30 border-border"
+                }`}
+              >
+                {CONFIDENCE_BADGE_MAP[rec.sourceConfidence]?.label ??
+                  rec.sourceConfidence}
+              </span>
+            )}
+            <span className="data-label text-[9px] font-mono text-muted px-2 py-0.5 rounded border border-border/60 bg-paper uppercase">
+              {rec.referenceYear
+                ? `${rec.referenceYear} R${rec.referenceRound ?? 1}`
+                : "Ref"}{" "}
+              · {RANK_TYPE_LABELS[rec.rankType] ?? rec.rankType}
+            </span>
+            {isSafeHttpUrl(rec.sourceUrl) && (
+              <a
+                href={rec.sourceUrl!}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="data-label text-[9px] font-mono text-primary hover:underline"
+              >
+                Source PDF ↗
+              </a>
+            )}
           </div>
           <Link
             href={`/colleges/${rec.college.slug}`}
@@ -133,15 +167,31 @@ function RecommendationCard({
           Score Breakdown
         </span>
         <div className="flex flex-col gap-1.5">
-          <ScoreBar label="Cutoff" value={rec.scoreBreakdown.cutoffFit} max={35} />
-          <ScoreBar label="Branch" value={rec.scoreBreakdown.branchFit} max={25} />
-          <ScoreBar label="Budget" value={rec.scoreBreakdown.budgetFit} max={15} />
-          <ScoreBar label="Location" value={rec.scoreBreakdown.locationFit} max={10} />
-          <ScoreBar label="Placement" value={rec.scoreBreakdown.placementFit} max={10} />
-          <ScoreBar label="Source" value={rec.scoreBreakdown.sourceTrust} max={5} />
-          {rec.scoreBreakdown.priorityBonus > 0 && (
-            <ScoreBar label="Priority" value={rec.scoreBreakdown.priorityBonus} max={5} />
-          )}
+          <ScoreBar
+            label="Cutoff"
+            value={rec.scoreBreakdown.cutoffFit}
+            max={rec.scoreWeights.cutoffFit}
+          />
+          <ScoreBar
+            label="Branch"
+            value={rec.scoreBreakdown.branchFit}
+            max={rec.scoreWeights.branchFit}
+          />
+          <ScoreBar
+            label="Budget"
+            value={rec.scoreBreakdown.budgetFit}
+            max={rec.scoreWeights.budgetFit}
+          />
+          <ScoreBar
+            label="Location"
+            value={rec.scoreBreakdown.locationFit}
+            max={rec.scoreWeights.locationFit}
+          />
+          <ScoreBar
+            label="Placement"
+            value={rec.scoreBreakdown.placementFit}
+            max={rec.scoreWeights.placementFit}
+          />
         </div>
       </div>
 
@@ -275,6 +325,8 @@ interface PredictorClientProps {
   initialMaxFee?: string;
   initialPriority?: Priority;
   initialCategory?: Category;
+  initialQuota?: DomicileQuota;
+  initialSeatPool?: SeatPool;
 }
 
 export default function PredictorClient({
@@ -285,6 +337,8 @@ export default function PredictorClient({
   initialMaxFee,
   initialPriority,
   initialCategory,
+  initialQuota,
+  initialSeatPool,
 }: PredictorClientProps) {
   const matchedCity =
     initialCity &&
@@ -308,6 +362,8 @@ export default function PredictorClient({
   const [maxFee, setMaxFee] = useState(initialMaxFee ?? "");
   const [priority, setPriority] = useState<Priority>(initialPriority ?? "BALANCED");
   const [category, setCategory] = useState<Category>(initialCategory ?? "GENERAL");
+  const [quota, setQuota] = useState<DomicileQuota>(initialQuota ?? "MP_DOMICILE");
+  const [seatPool, setSeatPool] = useState<SeatPool>(initialSeatPool ?? "OPEN");
 
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -365,6 +421,8 @@ export default function PredictorClient({
       preferredBranches: branches,
       priority: initialPriority ?? "BALANCED",
       category: initialCategory ?? "GENERAL",
+      quota: initialQuota ?? "MP_DOMICILE",
+      seatPool: initialSeatPool ?? "OPEN",
     };
     if (matchedCity) payload.preferredCity = matchedCity;
     if (initialMaxFee) {
@@ -408,6 +466,8 @@ export default function PredictorClient({
     initialBranchesKey,
     initialPriority,
     initialCategory,
+    initialQuota,
+    initialSeatPool,
     matchedCity,
     initialMaxFee,
   ]);
@@ -505,6 +565,8 @@ export default function PredictorClient({
       preferredBranches,
       priority,
       category,
+      quota,
+      seatPool,
     };
     if (city) body.preferredCity = city;
     if (maxFee) {
@@ -539,6 +601,8 @@ export default function PredictorClient({
     branches: [pref1, pref2, pref3].filter(Boolean).join(","),
     priority,
     category,
+    quota,
+    seatPool,
   });
   if (city) compareParams.set("city", city);
   if (maxFee) compareParams.set("maxFee", maxFee);
@@ -566,6 +630,11 @@ export default function PredictorClient({
                 className={inputCls}
                 required
               />
+              <p className="data-label text-[10px] font-mono text-muted/80 mt-1.5 leading-relaxed">
+                {category === "GENERAL"
+                  ? "Enter your JEE Main Common Rank List (CRL) rank."
+                  : "Enter CRL unless your official cutoff card indicates Category Rank; each match badges its exact RankType."}
+              </p>
             </div>
 
             {/* Category */}
@@ -709,6 +778,43 @@ export default function PredictorClient({
               />
             </div>
 
+            {/* Domicile Quota & Seat Pool */}
+            <div>
+              <label htmlFor="pred-quota" className={labelCls}>
+                Domicile Quota
+              </label>
+              <select
+                id="pred-quota"
+                value={quota}
+                onChange={(e) => setQuota(e.target.value as DomicileQuota)}
+                className={inputCls}
+              >
+                {QUOTA_OPTIONS.map((q) => (
+                  <option key={q.value} value={q.value}>
+                    {q.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="pred-pool" className={labelCls}>
+                Seat Pool
+              </label>
+              <select
+                id="pred-pool"
+                value={seatPool}
+                onChange={(e) => setSeatPool(e.target.value as SeatPool)}
+                className={inputCls}
+              >
+                {SEAT_POOL_OPTIONS.map((pool) => (
+                  <option key={pool.value} value={pool.value}>
+                    {pool.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Priority */}
             <div className="sm:col-span-2">
               <label htmlFor="pred-priority" className={labelCls}>
@@ -770,7 +876,8 @@ export default function PredictorClient({
                 {result.notice}
               </p>
               <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
-                Based on MP-domicile, Open-pool cutoffs only. Ranks are treated as common (CRL) ranks until verified against the official source.
+                {result.poolNotice ??
+                  "Based on MP-domicile, Open-pool cutoffs only. Ranks are treated as common (CRL) ranks until verified against the official source."}
               </p>
             </div>
           </div>

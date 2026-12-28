@@ -9,9 +9,15 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {},
 }));
 
-vi.mock("@/lib/queries/v1-cutoffs", () => ({
-  findPredictorPrograms: mocks.findPredictorPrograms,
-}));
+vi.mock("@/lib/queries/v1-cutoffs", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/queries/v1-cutoffs")>(
+    "@/lib/queries/v1-cutoffs"
+  );
+  return {
+    ...actual,
+    findPredictorPrograms: mocks.findPredictorPrograms,
+  };
+});
 
 import { POST } from "@/app/api/predictor/route";
 
@@ -46,8 +52,13 @@ describe("POST /api/predictor", () => {
         },
         cutoffs: [
           {
+            year: 2025,
+            round: 1,
             closingRank: 24500,
-            source: { confidence: "VERIFIED" },
+            quota: "MP_DOMICILE",
+            seatPool: "OPEN",
+            rankType: "CRL",
+            source: { confidence: "VERIFIED", title: "DTE MP", url: "https://dte.mponline.gov.in" },
           },
         ],
       },
@@ -70,8 +81,13 @@ describe("POST /api/predictor", () => {
         },
         cutoffs: [
           {
+            year: 2025,
+            round: 1,
             closingRank: 45000,
-            source: { confidence: "DEMO" },
+            quota: "MP_DOMICILE",
+            seatPool: "OPEN",
+            rankType: "CRL",
+            source: { confidence: "DEMO", title: "Demo", url: null },
           },
         ],
       },
@@ -103,7 +119,7 @@ describe("POST /api/predictor", () => {
     expect(negRes.status).toBe(400);
   });
 
-  test("returns structured band recommendations and 0..100 scores", async () => {
+  test("returns structured band recommendations, true-100 scores, and defaults to MP_DOMICILE OPEN pool", async () => {
     const res = await POST(
       makePredictorRequest({
         rank: 42000,
@@ -119,13 +135,39 @@ describe("POST /api/predictor", () => {
     expect(mocks.findPredictorPrograms).toHaveBeenCalledWith(
       expect.anything(),
       ["CSE"],
-      "GENERAL"
+      "GENERAL",
+      { quota: "MP_DOMICILE", seatPool: "OPEN" }
     );
 
     const json = await res.json();
     expect(json.counts.target).toBe(1);
     expect(json.recommendations.target[0].programmeId).toBe("prog-lnct-cse");
-    expect(json.recommendations.target[0].finalScore).toBe(86);
+    expect(json.recommendations.target[0].finalScore).toBe(89);
     expect(json.category).toBe("GENERAL");
+    expect(json.quota).toBe("MP_DOMICILE");
+    expect(json.seatPool).toBe("OPEN");
+  });
+
+  test("forwards explicit seatPool and quota cleanly without fallback", async () => {
+    const res = await POST(
+      makePredictorRequest({
+        rank: 42000,
+        preferredBranches: ["CSE"],
+        priority: "BALANCED",
+        category: "OBC",
+        quota: "ALL_INDIA",
+        seatPool: "FEMALE",
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.findPredictorPrograms).toHaveBeenCalledWith(
+      expect.anything(),
+      ["CSE"],
+      "OBC",
+      { quota: "ALL_INDIA", seatPool: "FEMALE" }
+    );
+    const json = await res.json();
+    expect(json.poolNotice).toMatch(/FEMALE-pool cutoffs without cross-pool fallback/i);
   });
 });

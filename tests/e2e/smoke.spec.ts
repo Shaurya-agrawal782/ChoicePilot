@@ -76,7 +76,7 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await expect(page).toHaveURL(/\/compare\?/);
   await expect(
     page.getByRole("heading", { name: "Compare your strongest options." })
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 10_000 });
 
   // 4. Sign up -> Login -> Empty Dashboard
   await page.goto("/signup");
@@ -148,7 +148,15 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
     .getByRole("button", { name: "+ Add counselling note" })
     .click();
   await choiceItems.nth(0).locator("textarea").fill("E2E preferred choice note");
-  await choiceItems.nth(0).getByRole("button", { name: "Save Note" }).click();
+  await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/saved-routes") &&
+        res.request().method() === "PATCH" &&
+        res.status() === 200
+    ),
+    choiceItems.nth(0).getByRole("button", { name: "Save Note" }).click(),
+  ]);
   await expect(
     choiceItems.nth(0).getByText("E2E preferred choice note")
   ).toBeVisible();

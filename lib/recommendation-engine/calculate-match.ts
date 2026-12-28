@@ -1,9 +1,28 @@
-import type { BranchCode, ConfidenceLevel } from "@prisma/client";
+import type {
+  BranchCode,
+  ConfidenceLevel,
+  DomicileQuota,
+  RankType,
+  SeatPool,
+} from "@prisma/client";
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
 export type Priority = "BALANCED" | "PLACEMENTS" | "LOW_FEES" | "BRANCH_FIRST";
 export type ChanceBand = "SAFE" | "TARGET" | "DREAM";
+
+export interface CutoffPoint {
+  year: number;
+  round: number;
+  closingRank: number;
+  openingRank?: number | null;
+  quota?: DomicileQuota;
+  seatPool?: SeatPool;
+  rankType?: RankType;
+  sourceConfidence?: ConfidenceLevel | null;
+  sourceTitle?: string | null;
+  sourceUrl?: string | null;
+}
 
 export interface ProgrammeForScoring {
   id: string;
@@ -20,10 +39,27 @@ export interface ProgrammeForScoring {
     state: string;
     type: string;
   };
-  /** Closing rank from the GENERAL / 2025 / Round 1 cutoff record */
-  closingRank: number;
-  sourceConfidence: ConfidenceLevel | null;
+  /** Historical cutoffs (preferred multi-year/multi-round input) */
+  cutoffs?: CutoffPoint[];
+  /** Legacy single-cutoff fallback used by isolated tests */
+  closingRank?: number;
+  sourceConfidence?: ConfidenceLevel | null;
+  rankType?: RankType;
+  referenceYear?: number;
+  referenceRound?: number;
 }
+
+export interface BandThresholds {
+  /** Rank <= safeFactor * closingRank classifies as SAFE (default 0.85) */
+  safeFactor: number;
+  /** Rank <= dreamFactor * closingRank (above closingRank) classifies as DREAM (default 1.25) */
+  dreamFactor: number;
+}
+
+export const DEFAULT_BAND_THRESHOLDS: BandThresholds = {
+  safeFactor: 0.85,
+  dreamFactor: 1.25,
+};
 
 export interface MatchInput {
   rank: number;
@@ -31,6 +67,7 @@ export interface MatchInput {
   preferredCity?: string;
   maxAnnualFee?: number;
   priority: Priority;
+  thresholds?: Partial<BandThresholds>;
 }
 
 export interface ScoreBreakdown {
@@ -39,9 +76,38 @@ export interface ScoreBreakdown {
   budgetFit: number;
   locationFit: number;
   placementFit: number;
-  sourceTrust: number;
-  priorityBonus: number;
 }
+
+export const PRIORITY_WEIGHTS: Record<Priority, ScoreBreakdown> = {
+  BALANCED: {
+    cutoffFit: 40,
+    branchFit: 25,
+    budgetFit: 15,
+    locationFit: 10,
+    placementFit: 10,
+  },
+  PLACEMENTS: {
+    cutoffFit: 35,
+    branchFit: 20,
+    budgetFit: 15,
+    locationFit: 10,
+    placementFit: 20,
+  },
+  LOW_FEES: {
+    cutoffFit: 35,
+    branchFit: 20,
+    budgetFit: 25,
+    locationFit: 10,
+    placementFit: 10,
+  },
+  BRANCH_FIRST: {
+    cutoffFit: 35,
+    branchFit: 35,
+    budgetFit: 12,
+    locationFit: 8,
+    placementFit: 10,
+  },
+};
 
 export interface Recommendation {
   programmeId: string;
@@ -57,11 +123,27 @@ export interface Recommendation {
     type: string;
   };
   chanceBand: ChanceBand;
+  /** True 0..100 score — exact sum of scoreBreakdown against PRIORITY_WEIGHTS */
   finalScore: number;
   scoreBreakdown: ScoreBreakdown;
+  scoreWeights: ScoreBreakdown;
   annualFee: number | null;
   averagePackage: number | null;
   closingRank: number;
+  referenceYear: number | null;
+  referenceRound: number | null;
+  rankType: RankType;
+  quota: DomicileQuota | null;
+  seatPool: SeatPool | null;
+  sourceConfidence: ConfidenceLevel | null;
+  sourceTitle: string | null;
+  sourceUrl: string | null;
+  cutoffHistory: Array<{
+    year: number;
+    round: number;
+    closingRank: number;
+    rankType: RankType;
+  }>;
   reasons: string[];
   warnings: string[];
 }
@@ -72,20 +154,141 @@ export interface MatchResult {
   safe: Recommendation[];
 }
 
-// ── Chance band ───────────────────────────────────────────────────────────────
+export interface CutoffSnapshot {
+  closingRank: number;
+  referenceYear: number | null;
+  referenceRound: number | null;
+  rankType: RankType;
+  quota: DomicileQuota | null;
+  seatPool: SeatPool | null;
+  sourceConfidence: ConfidenceLevel | null;
+  sourceTitle: string | null;
+  sourceUrl: string | null;
+  cutoffHistory: Array<{
+    year: number;
+    round: number;
+    closingRank: number;
+    rankType: RankType;
+  }>;
+  volatilityWarnings: string[];
+}
+
+// ── Multi-year / Multi-round Snapshot Selection ───────────────────────────────
 
 /**
- * Returns SAFE / TARGET / DREAM based purely on closing rank thresholds.
- * Returns null when the programme should be excluded (rank too high).
- *
- * SAFE   : rank ≤ 85 % of closingRank
- * TARGET : rank > 85 % and ≤ closingRank
- * DREAM  : rank > closingRank and ≤ 125 % of closingRank
- * Exclude: rank > 125 % of closingRank
+ * Select the primary cutoff anchor (latest cycle's Round 1, or earliest round in
+ * the latest cycle if Round 1 is absent) and compute intra-year round swing and
+ * year-over-year tightening warnings across the supplied cutoff history.
  */
-function getChanceBand(rank: number, closingRank: number): ChanceBand | null {
-  const safeThreshold = Math.floor(closingRank * 0.85);
-  const dreamLimit = Math.ceil(closingRank * 1.25);
+export function selectEffectiveCutoffSnapshot(
+  prog: ProgrammeForScoring
+): CutoffSnapshot | null {
+  const cutoffs = prog.cutoffs ?? [];
+
+  if (cutoffs.length === 0) {
+    if (typeof prog.closingRank !== "number" || prog.closingRank <= 0) {
+      return null;
+    }
+    return {
+      closingRank: prog.closingRank,
+      referenceYear: prog.referenceYear ?? null,
+      referenceRound: prog.referenceRound ?? null,
+      rankType: prog.rankType ?? "CRL",
+      quota: null,
+      seatPool: null,
+      sourceConfidence: prog.sourceConfidence ?? null,
+      sourceTitle: null,
+      sourceUrl: null,
+      cutoffHistory: [],
+      volatilityWarnings: [],
+    };
+  }
+
+  // Sort ascending within year by round, with most recent years first
+  const sorted = [...cutoffs].sort((a, b) => {
+    if (b.year !== a.year) return b.year - a.year;
+    return a.round - b.round;
+  });
+
+  const latestYear = sorted[0].year;
+  const latestYearCutoffs = sorted.filter((c) => c.year === latestYear);
+  const anchor =
+    latestYearCutoffs.find((c) => c.round === 1) ?? latestYearCutoffs[0];
+  const latestRoundEntry = latestYearCutoffs[latestYearCutoffs.length - 1];
+
+  const volatilityWarnings: string[] = [];
+
+  // Intra-year round volatility (e.g., R1 vs R2)
+  if (
+    latestRoundEntry &&
+    latestRoundEntry.round !== anchor.round &&
+    anchor.closingRank > 0
+  ) {
+    const swingRatio =
+      Math.abs(latestRoundEntry.closingRank - anchor.closingRank) /
+      anchor.closingRank;
+    if (swingRatio >= 0.2) {
+      const pct = Math.round(swingRatio * 100);
+      volatilityWarnings.push(
+        `Intra-year swing in ${latestYear}: Round ${anchor.round} (${anchor.closingRank.toLocaleString("en-IN")}) vs Round ${latestRoundEntry.round} (${latestRoundEntry.closingRank.toLocaleString("en-IN")}) shifted ${pct}%.`
+      );
+    }
+  }
+
+  // Year-over-year tightening check against the immediately preceding available year
+  const prevYearEntry = sorted.find((c) => c.year < latestYear);
+  if (prevYearEntry) {
+    const sameRoundPrev =
+      sorted.find(
+        (c) => c.year === prevYearEntry.year && c.round === anchor.round
+      ) ?? prevYearEntry;
+
+    if (sameRoundPrev.closingRank > 0) {
+      const yoyChange =
+        (anchor.closingRank - sameRoundPrev.closingRank) /
+        sameRoundPrev.closingRank;
+      if (yoyChange <= -0.15) {
+        const tightenPct = Math.round(Math.abs(yoyChange) * 100);
+        volatilityWarnings.push(
+          `Cutoff tightened ${tightenPct}% vs ${sameRoundPrev.year} (${sameRoundPrev.closingRank.toLocaleString("en-IN")} → ${anchor.closingRank.toLocaleString("en-IN")}).`
+        );
+      }
+    }
+  }
+
+  return {
+    closingRank: anchor.closingRank,
+    referenceYear: anchor.year,
+    referenceRound: anchor.round,
+    rankType: anchor.rankType ?? prog.rankType ?? "CRL",
+    quota: anchor.quota ?? null,
+    seatPool: anchor.seatPool ?? null,
+    sourceConfidence: anchor.sourceConfidence ?? prog.sourceConfidence ?? null,
+    sourceTitle: anchor.sourceTitle ?? null,
+    sourceUrl: anchor.sourceUrl ?? null,
+    cutoffHistory: sorted.slice(0, 6).map((c) => ({
+      year: c.year,
+      round: c.round,
+      closingRank: c.closingRank,
+      rankType: c.rankType ?? "CRL",
+    })),
+    volatilityWarnings,
+  };
+}
+
+// ── Chance band & component scoring ───────────────────────────────────────────
+
+/**
+ * Classify a student's rank relative to the historical closing rank.
+ * Returns null when the rank exceeds `dreamFactor * closingRank`.
+ */
+export function getChanceBand(
+  rank: number,
+  closingRank: number,
+  thresholds: BandThresholds = DEFAULT_BAND_THRESHOLDS
+): ChanceBand | null {
+  const safeThreshold = Math.floor(closingRank * thresholds.safeFactor);
+  const dreamLimit = Math.ceil(closingRank * thresholds.dreamFactor);
 
   if (rank > dreamLimit) return null;
   if (rank > closingRank) return "DREAM";
@@ -93,131 +296,134 @@ function getChanceBand(rank: number, closingRank: number): ChanceBand | null {
   return "SAFE";
 }
 
-// ── Score helpers ─────────────────────────────────────────────────────────────
-
-function cutoffScore(band: ChanceBand): number {
-  return band === "SAFE" ? 35 : band === "TARGET" ? 28 : 18;
+function cutoffRatio(band: ChanceBand): number {
+  return band === "SAFE" ? 1 : band === "TARGET" ? 0.8 : 0.5;
 }
 
-function branchScore(index: number): number {
-  return index === 0 ? 25 : index === 1 ? 20 : 15;
+function branchRatio(index: number): number {
+  return index === 0 ? 1 : index === 1 ? 0.8 : 0.6;
 }
 
-function placementScore(avg: number | null): number {
+function placementRatio(avg: number | null): number {
   if (avg === null) return 0;
-  if (avg >= 6) return 10;
-  if (avg >= 4) return 7;
-  return 4;
-}
-
-function sourceTrustScore(confidence: ConfidenceLevel | null): number {
-  if (confidence === "VERIFIED") return 5;
-  if (confidence === "PARTIALLY_VERIFIED") return 3;
-  return 1; // DEMO or null
-}
-
-function priorityBonus(
-  priority: Priority,
-  prog: ProgrammeForScoring,
-  branchIndex: number
-): number {
-  if (priority === "PLACEMENTS" && prog.averagePackage !== null && prog.averagePackage >= 6) {
-    return 5;
-  }
-  if (priority === "LOW_FEES" && prog.annualFee !== null && prog.annualFee <= 75000) {
-    return 5;
-  }
-  if (priority === "BRANCH_FIRST" && branchIndex === 0) {
-    return 5;
-  }
-  return 0;
+  if (avg >= 6) return 1;
+  if (avg >= 4) return 0.7;
+  return 0.4;
 }
 
 // ── Main function ─────────────────────────────────────────────────────────────
 
 /**
- * Score each programme deterministically and return recommendations
- * grouped by chance band, sorted by score desc then fee asc.
- *
- * Only programmes that have a GENERAL / 2025 / Round-1 cutoff record are
- * expected as input (the API enforces this filter at the DB query level).
+ * Deterministically score eligible programmes on a strict 0–100 scale.
+ * Priority rebalances weights within 100 without raw-sum overflow clamping,
+ * and source confidence is exposed as provenance metadata rather than merit points.
  */
 export function calculateMatch(
   programmes: ProgrammeForScoring[],
   input: MatchInput
 ): MatchResult {
-  const { rank, preferredBranches, preferredCity, maxAnnualFee, priority } = input;
+  const { rank, preferredBranches, preferredCity, maxAnnualFee, priority } =
+    input;
+  const thresholds: BandThresholds = {
+    safeFactor: input.thresholds?.safeFactor ?? DEFAULT_BAND_THRESHOLDS.safeFactor,
+    dreamFactor:
+      input.thresholds?.dreamFactor ?? DEFAULT_BAND_THRESHOLDS.dreamFactor,
+  };
+  const weights = PRIORITY_WEIGHTS[priority];
   const recommendations: Recommendation[] = [];
 
   for (const prog of programmes) {
     // ── Branch fit ──────────────────────────────────────────────────────────
     const branchIndex = preferredBranches.indexOf(prog.branchCode);
-    if (branchIndex === -1) continue; // not in the student's preferences
+    if (branchIndex === -1) continue;
 
-    // ── Chance band ─────────────────────────────────────────────────────────
-    const band = getChanceBand(rank, prog.closingRank);
-    if (band === null) continue; // rank too far above closing rank
+    // ── Historical cutoff snapshot & band ──────────────────────────────────
+    const snapshot = selectEffectiveCutoffSnapshot(prog);
+    if (!snapshot) continue;
 
-    const warnings: string[] = [];
+    const band = getChanceBand(rank, snapshot.closingRank, thresholds);
+    if (band === null) continue;
+
+    const warnings: string[] = [...snapshot.volatilityWarnings];
     const reasons: string[] = [];
 
-    // ── Cutoff Fit (max 35) ─────────────────────────────────────────────────
-    const cutoffFit = cutoffScore(band);
+    // ── Cutoff Fit ──────────────────────────────────────────────────────────
+    const cutoffFit = Math.round(cutoffRatio(band) * weights.cutoffFit);
+    const refTag = snapshot.referenceYear
+      ? ` (${snapshot.referenceYear}${snapshot.referenceRound ? ` R${snapshot.referenceRound}` : ""})`
+      : "";
+
     if (band === "SAFE") {
       reasons.push(
-        `Strong cutoff fit — your rank is well within the closing rank of ${prog.closingRank.toLocaleString("en-IN")}`
+        `Strong cutoff fit — your rank is well within the closing rank of ${snapshot.closingRank.toLocaleString("en-IN")}${refTag}`
       );
     } else if (band === "TARGET") {
       reasons.push(
-        `On-target rank match — closing rank ${prog.closingRank.toLocaleString("en-IN")}`
+        `On-target rank match — closing rank ${snapshot.closingRank.toLocaleString("en-IN")}${refTag}`
       );
     } else {
       reasons.push(
-        `Reach-level match — closing rank ${prog.closingRank.toLocaleString("en-IN")}`
+        `Reach-level match — closing rank ${snapshot.closingRank.toLocaleString("en-IN")}${refTag}`
       );
     }
 
-    // ── Branch Fit (max 25) ─────────────────────────────────────────────────
-    const branchFit = branchScore(branchIndex);
-    const prefLabel = branchIndex === 0 ? "Top" : branchIndex === 1 ? "2nd" : "3rd";
+    // ── Branch Fit ──────────────────────────────────────────────────────────
+    const branchFit = Math.round(branchRatio(branchIndex) * weights.branchFit);
+    const prefLabel =
+      branchIndex === 0 ? "Top" : branchIndex === 1 ? "2nd" : "3rd";
     reasons.push(`${prefLabel} branch preference: ${prog.branchName}`);
 
-    // ── Budget Fit (max 15) — may exclude programme ──────────────────────────
-    let budgetFit: number;
+    // ── Budget Fit (exclusions > 110% of maxAnnualFee) ──────────────────────
+    let budgetFactorRatio: number;
     const hasMaxFee =
       maxAnnualFee !== undefined && maxAnnualFee !== null && maxAnnualFee > 0;
 
     if (!hasMaxFee || prog.annualFee === null) {
-      budgetFit = 10; // no constraint or fee unknown
+      if (priority === "LOW_FEES" && prog.annualFee !== null) {
+        budgetFactorRatio =
+          prog.annualFee <= 75_000
+            ? 1
+            : prog.annualFee <= 120_000
+              ? 0.76
+              : 0.56;
+      } else {
+        budgetFactorRatio = 10 / 15;
+      }
     } else if (prog.annualFee <= maxAnnualFee) {
-      budgetFit = 15;
+      if (priority === "LOW_FEES") {
+        budgetFactorRatio = prog.annualFee <= 75_000 ? 1 : 0.88;
+      } else {
+        budgetFactorRatio = 1;
+      }
       reasons.push(
         `Annual fee ₹${(prog.annualFee / 100000).toFixed(2)}L is within your budget`
       );
     } else if (prog.annualFee <= maxAnnualFee * 1.1) {
-      budgetFit = 6;
+      budgetFactorRatio = 0.4;
       warnings.push(
         `Annual fee ₹${(prog.annualFee / 100000).toFixed(2)}L slightly exceeds your budget of ₹${(maxAnnualFee / 100000).toFixed(2)}L`
       );
     } else {
-      continue; // more than 10% above budget — exclude
+      continue;
     }
+    const budgetFit = Math.round(budgetFactorRatio * weights.budgetFit);
 
-    // ── Location Fit (max 10) ───────────────────────────────────────────────
-    let locationFit: number;
+    // ── Location Fit ────────────────────────────────────────────────────────
+    let locRatio: number;
     if (!preferredCity || preferredCity.trim() === "") {
-      locationFit = 7;
-    } else if (
-      prog.college.city.toLowerCase() === preferredCity.toLowerCase()
-    ) {
-      locationFit = 10;
+      locRatio = 0.7;
+    } else if (prog.college.city.toLowerCase() === preferredCity.toLowerCase()) {
+      locRatio = 1;
       reasons.push(`Located in your preferred city: ${prog.college.city}`);
     } else {
-      locationFit = 4;
+      locRatio = 0.4;
     }
+    const locationFit = Math.round(locRatio * weights.locationFit);
 
-    // ── Placement Fit (max 10) ──────────────────────────────────────────────
-    const placementFit = placementScore(prog.averagePackage);
+    // ── Placement Fit ───────────────────────────────────────────────────────
+    const placementFit = Math.round(
+      placementRatio(prog.averagePackage) * weights.placementFit
+    );
     if (prog.averagePackage !== null) {
       if (prog.averagePackage >= 6) {
         reasons.push(
@@ -228,16 +434,8 @@ export function calculateMatch(
       }
     }
 
-    // ── Source Trust (max 5) ────────────────────────────────────────────────
-    const sourceTrust = sourceTrustScore(prog.sourceConfidence);
-
-    // ── Priority bonus ──────────────────────────────────────────────────────
-    const bonus = priorityBonus(priority, prog, branchIndex);
-
-    // ── Final score (clamped to 100) ────────────────────────────────────────
-    const rawScore =
-      cutoffFit + branchFit + budgetFit + locationFit + placementFit + sourceTrust + bonus;
-    const finalScore = Math.min(100, rawScore);
+    const finalScore =
+      cutoffFit + branchFit + budgetFit + locationFit + placementFit;
 
     recommendations.push({
       programmeId: prog.id,
@@ -253,12 +451,20 @@ export function calculateMatch(
         budgetFit,
         locationFit,
         placementFit,
-        sourceTrust,
-        priorityBonus: bonus,
       },
+      scoreWeights: { ...weights },
       annualFee: prog.annualFee,
       averagePackage: prog.averagePackage,
-      closingRank: prog.closingRank,
+      closingRank: snapshot.closingRank,
+      referenceYear: snapshot.referenceYear,
+      referenceRound: snapshot.referenceRound,
+      rankType: snapshot.rankType,
+      quota: snapshot.quota,
+      seatPool: snapshot.seatPool,
+      sourceConfidence: snapshot.sourceConfidence,
+      sourceTitle: snapshot.sourceTitle,
+      sourceUrl: snapshot.sourceUrl,
+      cutoffHistory: snapshot.cutoffHistory,
       reasons,
       warnings,
     });

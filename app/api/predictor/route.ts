@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { BranchCode, Category } from "@prisma/client";
+import { BranchCode, Category, DomicileQuota, SeatPool } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatZodError } from "@/lib/formatters";
-import { findPredictorPrograms } from "@/lib/queries/v1-cutoffs";
+import {
+  describeCutoffPoolNotice,
+  findPredictorPrograms,
+  toCutoffPoints,
+  V1_QUOTA,
+  V1_SEAT_POOL,
+} from "@/lib/queries/v1-cutoffs";
 import {
   calculateMatch,
   type ProgrammeForScoring,
@@ -27,10 +33,12 @@ const requestSchema = z.object({
   maxAnnualFee: z.number().int().positive().optional(),
   priority: z.enum(["BALANCED", "PLACEMENTS", "LOW_FEES", "BRANCH_FIRST"]),
   category: z.nativeEnum(Category).default(Category.GENERAL),
+  quota: z.nativeEnum(DomicileQuota).default(V1_QUOTA),
+  seatPool: z.nativeEnum(SeatPool).default(V1_SEAT_POOL),
 });
 
 const DATA_NOTICE =
-  "Demo historical guidance only — verify official current-year counselling data before making decisions.";
+  "Historical guidance only — verify official current-year counselling rounds and rank types before locking choices.";
 
 // ── Route handler ─────────────────────────────────────────────────────────────
 
@@ -63,14 +71,16 @@ export async function POST(request: NextRequest) {
     maxAnnualFee,
     priority,
     category,
+    quota,
+    seatPool,
   } = parsed.data;
 
   try {
-    // Fetch programmes matching at least one preferred branch with a 2025 R1 MP/Open cutoff
     const programmes = await findPredictorPrograms(
       prisma,
       preferredBranches,
-      category
+      category,
+      { quota, seatPool }
     );
 
     const forScoring: ProgrammeForScoring[] = programmes
@@ -90,8 +100,7 @@ export async function POST(request: NextRequest) {
           state: p.college.state,
           type: p.college.type,
         },
-        closingRank: p.cutoffs[0].closingRank,
-        sourceConfidence: p.cutoffs[0].source?.confidence ?? null,
+        cutoffs: toCutoffPoints(p.cutoffs),
       }));
 
     const matchInput: MatchInput = {
@@ -115,6 +124,9 @@ export async function POST(request: NextRequest) {
         total,
       },
       category,
+      quota,
+      seatPool,
+      poolNotice: describeCutoffPoolNotice(quota, seatPool),
       notice: DATA_NOTICE,
     });
   } catch (error) {

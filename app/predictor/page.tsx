@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
-import { Category } from "@prisma/client";
+import { Category, DomicileQuota, SeatPool } from "@prisma/client";
 import PredictorClient from "@/components/predictor/PredictorClient";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
 import { getAvailableCities } from "@/lib/colleges";
-import { BRANCH_OPTIONS, PRIORITY_OPTIONS } from "@/lib/constants";
+import {
+  BRANCH_OPTIONS,
+  PRIORITY_OPTIONS,
+  QUOTA_OPTIONS,
+  SEAT_POOL_OPTIONS,
+} from "@/lib/constants";
 import type { Priority } from "@/lib/recommendation-engine/calculate-match";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +22,8 @@ export const metadata: Metadata = {
 const VALID_BRANCH_SET = new Set<string>(BRANCH_OPTIONS.map((b) => b.value));
 const VALID_PRIORITY_SET = new Set<string>(PRIORITY_OPTIONS.map((p) => p.value));
 const VALID_CATEGORIES = new Set<string>(Object.values(Category));
+const VALID_QUOTAS = new Set<string>(QUOTA_OPTIONS.map((q) => q.value));
+const VALID_POOLS = new Set<string>(SEAT_POOL_OPTIONS.map((s) => s.value));
 
 export default async function PredictorPage({
   searchParams,
@@ -29,6 +36,8 @@ export default async function PredictorPage({
     maxFee?: string;
     priority?: string;
     category?: string;
+    quota?: string;
+    seatPool?: string;
   }>;
 }) {
   const [params, availableCities] = await Promise.all([
@@ -64,6 +73,16 @@ export default async function PredictorPage({
       ? (params.category as Category)
       : undefined;
 
+  const initialQuota =
+    params.quota && VALID_QUOTAS.has(params.quota)
+      ? (params.quota as DomicileQuota)
+      : undefined;
+
+  const initialSeatPool =
+    params.seatPool && VALID_POOLS.has(params.seatPool)
+      ? (params.seatPool as SeatPool)
+      : undefined;
+
   return (
     <main className="min-h-screen bg-paper text-ink">
       <WorkspaceHeader active="predictor" />
@@ -92,6 +111,8 @@ export default async function PredictorPage({
           initialMaxFee={initialMaxFee}
           initialPriority={initialPriority}
           initialCategory={initialCategory}
+          initialQuota={initialQuota}
+          initialSeatPool={initialSeatPool}
         />
       </div>
     </main>

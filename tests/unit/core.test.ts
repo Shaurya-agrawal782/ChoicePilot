@@ -2,6 +2,8 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
   calculateMatch,
+  PRIORITY_WEIGHTS,
+  type Priority,
   type ProgrammeForScoring,
 } from "@/lib/recommendation-engine/calculate-match";
 import {
@@ -38,6 +40,18 @@ function makeProg(
     ...overrides,
   };
 }
+
+test("all priority weight profiles sum strictly to 100 points", () => {
+  for (const [priority, weights] of Object.entries(PRIORITY_WEIGHTS)) {
+    const sum =
+      weights.cutoffFit +
+      weights.branchFit +
+      weights.budgetFit +
+      weights.locationFit +
+      weights.placementFit;
+    assert.equal(sum, 100, `Priority ${priority} weights must sum to 100`);
+  }
+});
 
 test("calculateMatch classifies SAFE, TARGET, DREAM, and excludes > 125%", () => {
   const base = makeProg({ closingRank: 10000 });
@@ -76,7 +90,7 @@ test("calculateMatch classifies SAFE, TARGET, DREAM, and excludes > 125%", () =>
   assert.equal(excludedRes.dream.length, 0);
 });
 
-test("calculateMatch matches LNCT Bhopal CSE target dossier score (86/100)", () => {
+test("calculateMatch produces exact true-100 breakdown for LNCT Bhopal CSE target dossier (89/100)", () => {
   const res = calculateMatch([makeProg()], {
     rank: 42000,
     preferredBranches: ["CSE"],
@@ -87,16 +101,16 @@ test("calculateMatch matches LNCT Bhopal CSE target dossier score (86/100)", () 
 
   assert.equal(res.target.length, 1);
   const rec = res.target[0];
-  assert.equal(rec.finalScore, 86);
+  assert.equal(rec.finalScore, 89);
   assert.deepEqual(rec.scoreBreakdown, {
-    cutoffFit: 28,
+    cutoffFit: 32,
     branchFit: 25,
     budgetFit: 15,
     locationFit: 10,
     placementFit: 7,
-    sourceTrust: 1,
-    priorityBonus: 0,
   });
+  assert.equal(rec.sourceConfidence, "DEMO");
+  assert.equal("sourceTrust" in rec.scoreBreakdown, false);
 });
 
 test("calculateMatch applies 10% budget tolerance warning and excludes > 110%", () => {
@@ -124,7 +138,7 @@ test("calculateMatch applies 10% budget tolerance warning and excludes > 110%", 
   assert.equal(tooExpensive.safe.length, 0);
 });
 
-test("calculateMatch applies priority bonus, clamps finalScore to 100, and sorts tie-breakers", () => {
+test("calculateMatch reweights priorities cleanly within 100 without clamping and sorts tie-breakers", () => {
   const p1 = makeProg({
     id: "p1",
     annualFee: 90000,
@@ -137,21 +151,91 @@ test("calculateMatch applies priority bonus, clamps finalScore to 100, and sorts
     annualFee: 45000,
     averagePackage: 8.5,
     closingRank: 50000,
-    sourceConfidence: "VERIFIED",
+    sourceConfidence: "DEMO",
   });
 
-  const res = calculateMatch([p1, p2], {
-    rank: 20000,
+  for (const priority of [
+    "BALANCED",
+    "PLACEMENTS",
+    "LOW_FEES",
+    "BRANCH_FIRST",
+  ] as Priority[]) {
+    const res = calculateMatch([p1, p2], {
+      rank: 20000,
+      preferredBranches: ["CSE"],
+      preferredCity: "Bhopal",
+      maxAnnualFee: 100000,
+      priority,
+    });
+    assert.equal(res.safe.length, 2);
+    for (const rec of res.safe) {
+      const breakdownSum =
+        rec.scoreBreakdown.cutoffFit +
+        rec.scoreBreakdown.branchFit +
+        rec.scoreBreakdown.budgetFit +
+        rec.scoreBreakdown.locationFit +
+        rec.scoreBreakdown.placementFit;
+      assert.equal(rec.finalScore, breakdownSum);
+      assert.ok(rec.finalScore <= 100 && rec.finalScore >= 0);
+    }
+    // Lower annualFee sorts first when merit scores tie cleanly (confidence is not in score)
+    assert.equal(res.safe[0].programmeId, "p2");
+    assert.equal(res.safe[1].programmeId, "p1");
+  }
+});
+
+test("calculateMatch selects latest year Round 1 anchor and surfaces YoY tightening & round swing warnings", () => {
+  const multiYearProg = makeProg({
+    closingRank: undefined,
+    cutoffs: [
+      {
+        year: 2025,
+        round: 1,
+        closingRank: 16000,
+        quota: "MP_DOMICILE",
+        seatPool: "OPEN",
+        rankType: "CRL",
+        sourceConfidence: "VERIFIED",
+        sourceTitle: "DTE MP 2025 R1",
+        sourceUrl: "https://dte.mponline.gov.in/2025-r1.pdf",
+      },
+      {
+        year: 2025,
+        round: 2,
+        closingRank: 21000,
+        quota: "MP_DOMICILE",
+        seatPool: "OPEN",
+        rankType: "CRL",
+        sourceConfidence: "VERIFIED",
+      },
+      {
+        year: 2024,
+        round: 1,
+        closingRank: 20000,
+        quota: "MP_DOMICILE",
+        seatPool: "OPEN",
+        rankType: "CRL",
+        sourceConfidence: "VERIFIED",
+      },
+    ],
+  });
+
+  const res = calculateMatch([multiYearProg], {
+    rank: 15000,
     preferredBranches: ["CSE"],
-    preferredCity: "Bhopal",
-    maxAnnualFee: 100000,
-    priority: "PLACEMENTS",
+    priority: "BALANCED",
   });
 
-  assert.equal(res.safe.length, 2);
-  assert.equal(res.safe[0].finalScore, 100);
-  assert.equal(res.safe[0].programmeId, "p2");
-  assert.equal(res.safe[1].programmeId, "p1");
+  assert.equal(res.target.length, 1);
+  const rec = res.target[0];
+  assert.equal(rec.closingRank, 16000);
+  assert.equal(rec.referenceYear, 2025);
+  assert.equal(rec.referenceRound, 1);
+  assert.equal(rec.sourceConfidence, "VERIFIED");
+  assert.equal(rec.sourceUrl, "https://dte.mponline.gov.in/2025-r1.pdf");
+  assert.equal(rec.cutoffHistory.length, 3);
+  assert.ok(rec.warnings.some((w) => /Intra-year swing in 2025/i.test(w)));
+  assert.ok(rec.warnings.some((w) => /Cutoff tightened 20% vs 2024/i.test(w)));
 });
 
 test("formatters format fees, packages, and validate safe HTTP(S) URLs", () => {

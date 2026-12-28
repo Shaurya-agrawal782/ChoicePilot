@@ -1,11 +1,10 @@
 export default function RecommendationPreviewSection() {
   const scores = [
-    { label: "Cutoff Fit", value: 28, max: 35, colorClass: "bg-primary" },
+    { label: "Cutoff Fit", value: 32, max: 40, colorClass: "bg-primary" },
     { label: "Branch Match", value: 25, max: 25, colorClass: "bg-primary" },
     { label: "Budget Fit", value: 15, max: 15, colorClass: "bg-primary" },
     { label: "Location Fit", value: 10, max: 10, colorClass: "bg-primary" },
     { label: "Placement Fit", value: 7, max: 10, colorClass: "bg-primary" },
-    { label: "Source Trust", value: 1, max: 5, colorClass: "bg-route-indigo" },
   ];
 
   return (
@@ -73,9 +72,14 @@ export default function RecommendationPreviewSection() {
                   <span className="data-label text-[10px] font-semibold tracking-widest text-muted font-mono uppercase">
                     PERSONALISED ROUTE ANALYSIS
                   </span>
-                  <span className="data-label text-[10px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded text-target bg-target/10 border border-target/25 uppercase">
-                    TARGET
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="data-label text-[10px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded text-muted bg-border/40 border border-border uppercase">
+                      DEMO DATA · 2025 R1
+                    </span>
+                    <span className="data-label text-[10px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded text-target bg-target/10 border border-target/25 uppercase">
+                      TARGET
+                    </span>
+                  </div>
                 </div>
                 
                 <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
@@ -89,7 +93,7 @@ export default function RecommendationPreviewSection() {
                   </div>
                   <div className="flex flex-col items-start sm:items-end shrink-0">
                     <span className="data-label text-2xl sm:text-3xl font-bold font-mono tracking-tight text-primary">
-                      86 <span className="text-muted text-base font-normal">/ 100</span>
+                      89 <span className="text-muted text-base font-normal">/ 100</span>
                     </span>
                     <span className="data-label text-[9px] tracking-wider text-muted font-mono uppercase mt-1">
                       MATCH SCORE

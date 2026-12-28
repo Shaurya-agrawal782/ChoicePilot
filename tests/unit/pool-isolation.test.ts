@@ -9,27 +9,27 @@ import type {
   ConfidenceLevel,
   DomicileQuota,
   ExamType,
+  RankType,
   SeatPool,
 } from "@prisma/client";
 import {
   findComparePrograms,
   findPredictorPrograms,
   findUserSavedRoutes,
-  type V1CutoffWhere,
+  toCutoffPoints,
+  type CutoffPoolFilter,
 } from "@/lib/queries/v1-cutoffs";
-import {
-  calculateMatch,
-  type ProgrammeForScoring,
-} from "@/lib/recommendation-engine/calculate-match";
+import { calculateMatch } from "@/lib/recommendation-engine/calculate-match";
 
 interface FixtureCutoff {
   category: Category;
   quota: DomicileQuota;
   seatPool: SeatPool;
+  rankType: RankType;
   year: number;
   round: number;
   closingRank: number;
-  source: { confidence: ConfidenceLevel } | null;
+  source: { confidence: ConfidenceLevel; title?: string; url?: string } | null;
 }
 
 interface FixtureProgram {
@@ -63,15 +63,13 @@ interface FixtureSavedRoute {
 
 function matchesCutoffFilter(
   cutoff: FixtureCutoff,
-  where?: V1CutoffWhere
+  where?: CutoffPoolFilter
 ): boolean {
   if (!where) return true;
   return (
     cutoff.category === where.category &&
     cutoff.quota === where.quota &&
-    cutoff.seatPool === where.seatPool &&
-    cutoff.year === where.year &&
-    cutoff.round === where.round
+    cutoff.seatPool === where.seatPool
   );
 }
 
@@ -80,9 +78,9 @@ function createInMemoryDb(
   savedRoutesFixture: FixtureSavedRoute[]
 ) {
   const captured: {
-    predictorWhere: V1CutoffWhere | null;
-    compareIncludeWhere: V1CutoffWhere | null;
-    savedIncludeWhere: V1CutoffWhere | null;
+    predictorWhere: CutoffPoolFilter | null;
+    compareIncludeWhere: CutoffPoolFilter | null;
+    savedIncludeWhere: CutoffPoolFilter | null;
   } = {
     predictorWhere: null,
     compareIncludeWhere: null,
@@ -91,10 +89,16 @@ function createInMemoryDb(
 
   function filterProgramCutoffs(
     program: FixtureProgram,
-    cutoffsInclude?: { where: V1CutoffWhere; take: number }
+    cutoffsInclude?: {
+      where: CutoffPoolFilter;
+      orderBy?: Array<{ year: "desc" } | { round: "asc" }>;
+      take: number;
+    }
   ) {
     const where = cutoffsInclude?.where;
-    const filtered = program.cutoffs.filter((c) => matchesCutoffFilter(c, where));
+    const filtered = program.cutoffs
+      .filter((c) => matchesCutoffFilter(c, where))
+      .sort((a, b) => (b.year !== a.year ? b.year - a.year : a.round - b.round));
     const take = cutoffsInclude?.take ?? filtered.length;
     return filtered.slice(0, take);
   }
@@ -106,13 +110,14 @@ function createInMemoryDb(
         where: {
           branchCode?: { in: BranchCode[] };
           id?: { in: string[] };
-          cutoffs?: { some: V1CutoffWhere };
+          cutoffs?: { some: CutoffPoolFilter };
         };
         include: {
           college: true;
           cutoffs: {
-            where: V1CutoffWhere;
+            where: CutoffPoolFilter;
             include: { source: true };
+            orderBy?: Array<{ year: "desc" } | { round: "asc" }>;
             take: number;
           };
         };
@@ -153,7 +158,8 @@ function createInMemoryDb(
             include: {
               college: true;
               cutoffs: {
-                where: V1CutoffWhere;
+                where: CutoffPoolFilter;
+                orderBy?: Array<{ year: "desc" } | { round: "asc" }>;
                 take: number;
               };
             };
@@ -209,6 +215,7 @@ function buildFixtures(): {
         category: "GENERAL",
         quota: "MP_DOMICILE",
         seatPool: "FEMALE",
+        rankType: "CRL",
         year: 2025,
         round: 1,
         closingRank: 65000,
@@ -218,6 +225,7 @@ function buildFixtures(): {
         category: "GENERAL",
         quota: "ALL_INDIA",
         seatPool: "OPEN",
+        rankType: "CRL",
         year: 2025,
         round: 1,
         closingRank: 25000,
@@ -227,6 +235,17 @@ function buildFixtures(): {
         category: "GENERAL",
         quota: "MP_DOMICILE",
         seatPool: "OPEN",
+        rankType: "CRL",
+        year: 2024,
+        round: 1,
+        closingRank: 54000,
+        source: { confidence: "VERIFIED" },
+      },
+      {
+        category: "GENERAL",
+        quota: "MP_DOMICILE",
+        seatPool: "OPEN",
+        rankType: "CRL",
         year: 2025,
         round: 1,
         closingRank: 45000,
@@ -250,6 +269,7 @@ function buildFixtures(): {
         category: "GENERAL",
         quota: "MP_DOMICILE",
         seatPool: "FEMALE",
+        rankType: "CRL",
         year: 2025,
         round: 1,
         closingRank: 70000,
@@ -280,7 +300,7 @@ function buildFixtures(): {
   return { programs: [cseProgram, femaleOnlyProgram], savedRoutes };
 }
 
-test("predictor query uses only quota=MP_DOMICILE and seatPool=OPEN when OPEN and FEMALE exist", async () => {
+test("predictor query uses quota=MP_DOMICILE and seatPool=OPEN across multiple years without cross-pool bleed", async () => {
   const { programs, savedRoutes } = buildFixtures();
   const db = createInMemoryDb(programs, savedRoutes);
 
@@ -289,12 +309,14 @@ test("predictor query uses only quota=MP_DOMICILE and seatPool=OPEN when OPEN an
   assert.equal(db.captured.predictorWhere?.quota, "MP_DOMICILE");
   assert.equal(db.captured.predictorWhere?.seatPool, "OPEN");
 
+  // femaleOnlyProgram has no OPEN cutoff so it must not be returned
   assert.equal(result.length, 1);
   assert.equal(result[0].id, "prog-cse");
-  assert.equal(result[0].cutoffs.length, 1);
+  assert.equal(result[0].cutoffs.length, 2);
+  assert.equal(result[0].cutoffs[0].year, 2025);
   assert.equal(result[0].cutoffs[0].closingRank, 45000);
 
-  const forScoring: ProgrammeForScoring[] = result.map((p) => ({
+  const forScoring = result.map((p) => ({
     id: p.id,
     branchCode: p.branchCode,
     branchName: p.branchName,
@@ -302,8 +324,7 @@ test("predictor query uses only quota=MP_DOMICILE and seatPool=OPEN when OPEN an
     annualFee: p.annualFee,
     averagePackage: p.averagePackage,
     college: p.college,
-    closingRank: p.cutoffs[0].closingRank,
-    sourceConfidence: p.cutoffs[0].source?.confidence ?? null,
+    cutoffs: toCutoffPoints(p.cutoffs),
   }));
 
   const outsideOpen = calculateMatch(forScoring, {
@@ -323,9 +344,28 @@ test("predictor query uses only quota=MP_DOMICILE and seatPool=OPEN when OPEN an
   });
   assert.equal(withinOpen.target.length, 1);
   assert.equal(withinOpen.target[0].closingRank, 45000);
+  // 54000 (2024) -> 45000 (2025) = 17% tightening warning surfaced cleanly
+  assert.ok(
+    withinOpen.target[0].warnings.some((w) => /tightened 17% vs 2024/i.test(w))
+  );
 });
 
-test("compare page query uses only quota=MP_DOMICILE and seatPool=OPEN", async () => {
+test("explicit FEMALE seatPool query isolates strictly to FEMALE pool without falling back to OPEN", async () => {
+  const { programs, savedRoutes } = buildFixtures();
+  const db = createInMemoryDb(programs, savedRoutes);
+
+  const result = await findPredictorPrograms(db, ["CSE", "AIML"], "GENERAL", {
+    quota: "MP_DOMICILE",
+    seatPool: "FEMALE",
+  });
+
+  assert.equal(db.captured.predictorWhere?.seatPool, "FEMALE");
+  assert.equal(result.length, 2);
+  assert.equal(result[0].cutoffs[0].closingRank, 65000);
+  assert.equal(result[1].cutoffs[0].closingRank, 70000);
+});
+
+test("compare page query uses quota=MP_DOMICILE and seatPool=OPEN by default", async () => {
   const { programs, savedRoutes } = buildFixtures();
   const db = createInMemoryDb(programs, savedRoutes);
 
@@ -341,12 +381,12 @@ test("compare page query uses only quota=MP_DOMICILE and seatPool=OPEN", async (
   const cse = result.find((p) => p.id === "prog-cse");
   const femaleOnly = result.find((p) => p.id === "prog-aiml-female-only");
 
-  assert.equal(cse?.cutoffs.length, 1);
+  assert.equal(cse?.cutoffs.length, 2);
   assert.equal(cse?.cutoffs[0].closingRank, 45000);
   assert.equal(femaleOnly?.cutoffs.length, 0);
 });
 
-test("saved-routes API and dashboard query use only quota=MP_DOMICILE and seatPool=OPEN", async () => {
+test("saved-routes API and dashboard query use quota=MP_DOMICILE and seatPool=OPEN", async () => {
   const { programs, savedRoutes } = buildFixtures();
   const db = createInMemoryDb(programs, savedRoutes);
 
@@ -361,7 +401,7 @@ test("saved-routes API and dashboard query use only quota=MP_DOMICILE and seatPo
     (r) => r.programId === "prog-aiml-female-only"
   );
 
-  assert.equal(cseRoute?.program.cutoffs.length, 1);
+  assert.equal(cseRoute?.program.cutoffs.length, 2);
   assert.equal(cseRoute?.program.cutoffs[0].closingRank, 45000);
   assert.equal(femaleOnlyRoute?.program.cutoffs.length, 0);
 });

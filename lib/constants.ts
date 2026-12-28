@@ -1,4 +1,4 @@
-import type { BranchCode, Category } from "@prisma/client";
+import type { BranchCode, Category, DomicileQuota, SeatPool } from "@prisma/client";
 import type { ChanceBand, Priority } from "@/lib/recommendation-engine/calculate-match";
 
 export const DEFAULT_CITIES = ["Bhopal", "Indore", "Gwalior", "Jabalpur"] as const;
@@ -57,6 +57,41 @@ export const RANK_TYPE_LABELS: Record<string, string> = {
   CRL: "CRL (Common)",
   CATEGORY: "Category Rank",
   MERIT_INDEX: "Merit Rank",
+};
+
+export const QUOTA_OPTIONS: ReadonlyArray<{
+  value: DomicileQuota;
+  label: string;
+}> = [
+  { value: "MP_DOMICILE", label: "MP Domicile" },
+  { value: "ALL_INDIA", label: "All India" },
+];
+
+export const SEAT_POOL_OPTIONS: ReadonlyArray<{
+  value: SeatPool;
+  label: string;
+}> = [
+  { value: "OPEN", label: "Open (Default)" },
+  { value: "FEMALE", label: "Female" },
+  { value: "TFW", label: "TFW (Tuition Fee Waiver)" },
+];
+
+export const CONFIDENCE_BADGE_MAP: Record<
+  string,
+  { label: string; className: string }
+> = {
+  VERIFIED: {
+    label: "Verified",
+    className: "text-safe bg-safe/8 border-safe/20",
+  },
+  PARTIALLY_VERIFIED: {
+    label: "Partial",
+    className: "text-target bg-target/8 border-target/20",
+  },
+  DEMO: {
+    label: "Demo",
+    className: "text-muted bg-border/30 border-border",
+  },
 };
 
 export const BRANCH_OPTIONS: ReadonlyArray<{ value: BranchCode; label: string }> = [
