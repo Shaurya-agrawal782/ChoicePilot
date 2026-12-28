@@ -50,14 +50,14 @@ export interface ProgrammeForScoring {
 }
 
 export interface BandThresholds {
-  /** Rank <= safeFactor * closingRank classifies as SAFE (default 0.85) */
+  /** Rank <= safeFactor * closingRank classifies as SAFE (empirically calibrated to 0.80) */
   safeFactor: number;
   /** Rank <= dreamFactor * closingRank (above closingRank) classifies as DREAM (default 1.25) */
   dreamFactor: number;
 }
 
 export const DEFAULT_BAND_THRESHOLDS: BandThresholds = {
-  safeFactor: 0.85,
+  safeFactor: 0.80,
   dreamFactor: 1.25,
 };
 

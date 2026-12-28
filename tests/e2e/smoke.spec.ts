@@ -41,7 +41,7 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "SGSITS Indore" })
   ).toBeVisible();
-  await page.getByRole("link", { name: "View Details" }).first().click();
+  await page.locator('a[href="/colleges/sgsits-indore"]').click();
 
   await expect(page).toHaveURL(/\/colleges\/sgsits-indore/);
   await expect(

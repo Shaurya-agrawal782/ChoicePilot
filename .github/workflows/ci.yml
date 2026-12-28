@@ -58,9 +58,12 @@ jobs:
         run: |
           npx prisma migrate deploy
           npx prisma db seed
+          npm run import:cutoffs -- --file data/verified-cutoffs.csv --replace-demo
 
-      - name: Run PostgreSQL integration tests
-        run: npm run test:db
+      - name: Run PostgreSQL integration tests and empirical backtest
+        run: |
+          npm run test:db
+          npm run backtest
 
       - name: Run ESLint
         run: npm run lint

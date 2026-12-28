@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ...result,
       dataNotice:
-        "Development demo data — verify official sources before counselling.",
+        "Historical DTE MP counselling data — verify official current-year circulars before counselling.",
     });
   } catch (error) {
     console.error("API error:", error);

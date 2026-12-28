@@ -100,23 +100,30 @@ test("runCutoffBacktest computes exact per-band hit rates, false-optimism rate, 
     targetClosingRank: 11000,
   };
 
-  const report = runCutoffBacktest([stablePair, relaxedPair]);
-  assert.equal(report.pairCount, 2);
+  const uncalibratedReport = runCutoffBacktest([stablePair, relaxedPair], {
+    thresholds: { safeFactor: 0.85, dreamFactor: 1.25 },
+  });
+  assert.equal(uncalibratedReport.pairCount, 2);
   // 9 probes per pair * 2 = 18 samples
-  assert.equal(report.sampleCount, 18);
+  assert.equal(uncalibratedReport.sampleCount, 18);
   // Mean shift: (-20% + +10%) / 2 = -5%
-  assert.equal(report.meanYoyClosingShiftPct, -5);
+  assert.equal(uncalibratedReport.meanYoyClosingShiftPct, -5);
 
-  // SAFE probes: 5000, 6500, 7800, 8500 (4 per pair = 8 total); 7/8 admitted = 87.5%
-  assert.equal(report.byBand.SAFE.count, 8);
-  assert.equal(report.byBand.SAFE.admittedCount, 7);
-  assert.equal(report.byBand.SAFE.hitRatePct, 87.5);
-  assert.equal(report.byBand.SAFE.falseOptimismPct, 12.5);
-  assert.equal(report.isMonotonic, true);
-  assert.equal(report.byCategory.GENERAL?.safeHitRatePct, 75);
-  assert.equal(report.byCategory.OBC?.safeHitRatePct, 100);
+  // Under uncalibrated 0.85 safeFactor: 5000, 6500, 7800, 8500 -> 7/8 admitted = 87.5%
+  assert.equal(uncalibratedReport.byBand.SAFE.count, 8);
+  assert.equal(uncalibratedReport.byBand.SAFE.admittedCount, 7);
+  assert.equal(uncalibratedReport.byBand.SAFE.hitRatePct, 87.5);
+  assert.equal(uncalibratedReport.byBand.SAFE.falseOptimismPct, 12.5);
+  assert.equal(uncalibratedReport.isMonotonic, true);
+  assert.equal(uncalibratedReport.byCategory.GENERAL?.safeHitRatePct, 75);
+  assert.equal(uncalibratedReport.byCategory.OBC?.safeHitRatePct, 100);
 
-  // Tightening safeFactor to 0.78 eliminates the 8500 SAFE false-positive (100% SAFE hit rate)
+  // Calibrated default thresholds (0.80 / 1.25) eliminate the 8500 SAFE false-positive
+  const calibratedDefaultReport = runCutoffBacktest([stablePair, relaxedPair]);
+  assert.equal(calibratedDefaultReport.byBand.SAFE.hitRatePct, 100);
+  assert.equal(calibratedDefaultReport.byBand.SAFE.falseOptimismPct, 0);
+
+  // Sweep comparison confirms tightening safeFactor to 0.78 also keeps 100% SAFE hit rate
   const [strictReport, looseReport] = sweepBacktestThresholds([stablePair], [
     { safeFactor: 0.78, dreamFactor: 1.25 },
     { safeFactor: 0.85, dreamFactor: 1.25 },

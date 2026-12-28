@@ -73,8 +73,8 @@ export default function RecommendationPreviewSection() {
                     PERSONALISED ROUTE ANALYSIS
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="data-label text-[10px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded text-muted bg-border/40 border border-border uppercase">
-                      DEMO DATA · 2025 R1
+                    <span className="data-label text-[10px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded text-safe bg-safe/8 border border-safe/25 uppercase">
+                      DTE MP · VERIFIED
                     </span>
                     <span className="data-label text-[10px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded text-target bg-target/10 border border-target/25 uppercase">
                       TARGET

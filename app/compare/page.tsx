@@ -322,7 +322,7 @@ function ShortlistComparisonView({
 
           <div className="border-t border-border/50 pt-5 mt-6">
             <p className="data-label text-[10px] font-mono text-muted/70 leading-relaxed">
-              Based on available demo/historical data. Historical figures do not guarantee future admissions.
+              Based on available historical counselling cutoffs. Historical figures do not guarantee future admissions.
             </p>
           </div>
         </div>
@@ -782,7 +782,7 @@ export default async function ComparePage({
 
           <div className="border-t border-border/50 pt-5 mt-6">
             <p className="data-label text-[10px] font-mono text-muted/70 leading-relaxed">
-              Based on available demo data and your selected preferences. Historical performance does not guarantee future results. ChoicePilot does not claim any route is objectively superior.
+              Based on available historical counselling data and your selected preferences. Historical performance does not guarantee future results. ChoicePilot does not claim any route is objectively superior.
             </p>
           </div>
         </div>

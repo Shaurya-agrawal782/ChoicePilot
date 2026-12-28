@@ -53,11 +53,11 @@ test("all priority weight profiles sum strictly to 100 points", () => {
   }
 });
 
-test("calculateMatch classifies SAFE, TARGET, DREAM, and excludes > 125%", () => {
+test("calculateMatch classifies SAFE (<=0.80x), TARGET, DREAM (<=1.25x), and excludes > 125%", () => {
   const base = makeProg({ closingRank: 10000 });
 
   const safeRes = calculateMatch([base], {
-    rank: 8500,
+    rank: 8000,
     preferredBranches: ["CSE"],
     priority: "BALANCED",
   });
@@ -65,7 +65,7 @@ test("calculateMatch classifies SAFE, TARGET, DREAM, and excludes > 125%", () =>
   assert.equal(safeRes.safe[0].chanceBand, "SAFE");
 
   const targetRes = calculateMatch([base], {
-    rank: 8501,
+    rank: 8001,
     preferredBranches: ["CSE"],
     priority: "BALANCED",
   });

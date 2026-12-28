@@ -17,7 +17,9 @@ import {
   TYPE_LABELS,
 } from "@/lib/constants";
 
-const DATA_NOTICE =
+const VERIFIED_DATA_NOTICE =
+  "Historical DTE MP 2024–2025 counselling cutoffs (JEE Common Merit Rank) — confirm current-year circulars before locking choices.";
+const DEMO_DATA_NOTICE =
   "Development demo data — verify official sources before counselling.";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -332,6 +334,15 @@ export default async function CollegeDetailPage({
     ? college.officialWebsite
     : null;
 
+  const hasVerifiedCutoffs = college.programs.some((program) =>
+    program.cutoffs.some(
+      (cutoff) => cutoff.source?.confidence === "VERIFIED"
+    )
+  );
+  const dataNotice = hasVerifiedCutoffs
+    ? VERIFIED_DATA_NOTICE
+    : DEMO_DATA_NOTICE;
+
   return (
     <main className="min-h-screen bg-paper text-ink">
       <WorkspaceHeader
@@ -342,10 +353,10 @@ export default async function CollegeDetailPage({
 
       {/* ── Hero section ── */}
       <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-10 md:pt-16 md:pb-12">
-        {/* Demo notice */}
+        {/* Data notice */}
         <div className="inline-flex items-center gap-2 bg-border/30 border border-border rounded-lg px-3 py-1.5 mb-6">
           <span className="data-label text-[10px] sm:text-xs font-mono text-muted tracking-wide">
-            ⚠ {DATA_NOTICE}
+            {hasVerifiedCutoffs ? "✓" : "⚠"} {dataNotice}
           </span>
         </div>
 
@@ -428,9 +439,9 @@ export default async function CollegeDetailPage({
         {/* ── Responsible disclaimer ── */}
         <div className="mt-16 border-t border-border/40 pt-8">
           <p className="data-label text-[10px] sm:text-xs font-mono text-muted/70 leading-relaxed max-w-2xl">
-            Historical/demo figures are shown for product testing. Verify
-            official current-year counselling information before making
-            decisions.
+            Historical counselling figures are shown for planning guidance.
+            Verify official current-year DTE MP counselling circulars before
+            making final choice-locking decisions.
           </p>
         </div>
       </div>

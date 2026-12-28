@@ -918,7 +918,7 @@ export default function PredictorClient({
               </p>
               <p className="data-label text-xs font-mono text-muted max-w-sm mx-auto leading-relaxed">
                 {result.category && result.category !== "GENERAL"
-                  ? "No cutoffs matched this category yet — demo records are primarily populated for General unless category-specific cutoffs have been added."
+                  ? "No verified cutoffs matched this category and branch combination within your filters."
                   : "Try increasing your budget, selecting additional branch preferences, or choosing “Any City” for a broader search."}
               </p>
             </div>
@@ -969,9 +969,10 @@ export default function PredictorClient({
           {result.counts.total > 0 && (
             <div className="border-t border-border/40 pt-6 mt-2">
               <p className="data-label text-[10px] font-mono text-muted/70 leading-relaxed max-w-2xl">
-                Historical/demo figures are shown for product testing. Verify
-                official current-year counselling information before making
-                decisions. ChoicePilot does not guarantee admission outcomes.
+                Historical DTE MP counselling cutoffs are shown for planning
+                guidance. Verify official current-year counselling circulars
+                before locking choices. ChoicePilot does not guarantee
+                admission outcomes.
               </p>
             </div>
           )}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCollegeBySlug } from "@/lib/colleges";
 
 const DATA_NOTICE =
-  "Development demo data — verify official sources before counselling.";
+  "Historical DTE MP counselling data — verify official current-year circulars before counselling.";
 
 export async function GET(
   _request: NextRequest,

@@ -85,10 +85,14 @@ flowchart LR
 
 ---
 
-## Dataset Provenance & Backtest Calibration Status
+## Dataset Provenance & Empirical Backtest Results
 
-- **Current Database Seed:** 6 demo MP engineering colleges (`SGSITS Indore`, `IET`/`UIT-RGPV`, `MITS Gwalior`, `JEC Jabalpur`, `LNCT Bhopal`, `TIT Bhopal` demo seed with `2025 R1 / GENERAL / MP_DOMICILE / OPEN` records clearly labelled `DEMO` in UI and API responses).
-- **Verified PDF Pipeline & Backtester Ready:** The validated CSV importer (`npm run import:cutoffs`, SHA-256 manifest builder `npm run raw:manifest`), multi-year scoring engine, and empirical backtesting framework (`npm run backtest`, supporting `--base-year`, `--target-year`, `--file`, and `--sweep`) are implemented and covered by unit tests. Empirical 2024 → 2025 accuracy numbers will be published in `docs/BACKTEST_REPORT.md` once official DTE MP 2024/2025 cutoff PDFs are placed in `data/raw/`.
+- **Verified Dataset (`data/verified-cutoffs.csv`):** **15 Madhya Pradesh B.Tech colleges** across **77 canonical programmes** and **1,835 aggregated `VERIFIED` cutoff rows** parsed from official **DTE MP 2024 & 2025 Round 1 and Round 2** JEE Main Common Merit Rank (`CRL`) PDFs in `data/raw/manifest.json` (`0` malformed rows across `7,980` scanned table rows; `204/204` (`11.1%`) spot-check audit match).
+- **Multi-Category & Pool Coverage:** Covers `GENERAL (854)`, `OBC (275)`, `EWS (266)`, `SC (254)`, `ST (186)`, `MP_DOMICILE (1,672)`, `ALL_INDIA (163)`, and `OPEN (1,190) / FEMALE (413) / TFW (232)` seat pools. Predictor, Compare, and Saved Routes strictly isolate `MP_DOMICILE · OPEN` cutoffs.
+- **Empirical `2024 → 2025` Backtest Calibration (`npm run backtest -- --sweep`):** Across **515 cross-year pairs (`4,635` deterministic probe queries, `+11.13%` mean YoY rank relaxation)**, tightening `DEFAULT_BAND_THRESHOLDS.safeFactor` from **`0.85 → 0.80`** (retaining `1.25x` Dream ceiling):
+  - **`SAFE` Hit Rate:** **`98.4%`** overall (`98.0% → 98.4%`), reducing `SAFE` false optimism by **`20%` (`2.0% → 1.6%`)**, and cutting Round-2 volatility false optimism by **`3.7 pp` (`83.0% → 86.7%` hit rate across 313 R2 pairs)**.
+  - **`TARGET` / `DREAM` Hit Rates:** **`87.9%`** Target (`+1.6 pp`), **`38.1%`** Dream (strictly monotonic `98.4% > 87.9% > 38.1%` across all categories; every category `>= 96.0%` `SAFE`).
+  - Full methodology, cohort sweeps, and parser provenance live in [`docs/BACKTEST_REPORT.md`](docs/BACKTEST_REPORT.md).
 
 ---
 
@@ -96,7 +100,7 @@ flowchart LR
 
 Every push and pull request to `main` triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) against an ephemeral `postgres:16-alpine` service container:
 
-- **Unit & Mocked API Suite (`npm test` via Vitest):** 9 test files / 43 tests covering true-100 scoring weights, multi-year volatility warnings, pool/quota isolation, formula-safe CSV export, CSV importer validation rules, backtest metric math, rate limiting, and Route Handler RBAC/ownership isolation (`/api/auth/signup`, `/api/predictor`, `/api/saved-routes`, `/api/saved-routes/reorder`, `/api/admin/**`).
+- **Unit & Mocked API Suite (`npm test` via Vitest):** 10 test files / 47 tests covering DTE MP coordinate PDF parsing & R2 gender aggregation, true-100 scoring weights, multi-year volatility warnings, pool/quota isolation, formula-safe CSV export, CSV importer validation rules, backtest metric math, rate limiting, and Route Handler RBAC/ownership isolation (`/api/auth/signup`, `/api/predictor`, `/api/saved-routes`, `/api/saved-routes/reorder`, `/api/admin/**`).
 - **Real PostgreSQL Integration Suite (`npm run test:db`):** Verifies atomic `RateLimitBucket` window enforcement/reset and `SavedRoute` append/note/reorder/delete-compaction transactions against live PostgreSQL.
 - **Playwright End-to-End Suite (`npm run test:e2e`):** Automates `/` → `/colleges` URL filter + Browser Back restoration → `/predictor` → `/compare` → `/signup` → `/login` → `/dashboard` priority reorder + note persistence across reload + shortlist comparison.
 - **Static & Build Gates:** `npm run lint` (ESLint) · `npx tsc --noEmit` (TypeScript strict) · `npm run build` (Next.js 16 Turbopack production build).
@@ -120,11 +124,12 @@ Every push and pull request to `main` triggers [`.github/workflows/ci.yml`](.git
    - `DIRECT_URL` — Direct PostgreSQL connection for Prisma CLI migrations (`prisma.config.ts`)
    - `AUTH_SECRET` — NextAuth v5 signing secret
    - Optional: `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` (when omitted, rate limiting uses PostgreSQL `RateLimitBucket`)
-3. Install, migrate, seed, and launch:
+3. Install, migrate, seed, load verified DTE MP cutoffs, and launch:
    ```bash
    npm install
    npx prisma migrate deploy
    npx prisma db seed
+   npm run import:cutoffs -- --file data/verified-cutoffs.csv --replace-demo
    npm run dev
    ```
 
@@ -145,7 +150,8 @@ npm run build
 # End-to-end Playwright smoke suite (requires production build + DATABASE_URL)
 npm run test:e2e
 
-# Verified cutoff import & 2024->2025 empirical backtest
+# Parse official PDFs, validate CSV import & run 2024->2025 empirical backtest
+npm run parse:cutoffs -- --out data/verified-cutoffs.csv
 npm run import:cutoffs -- --file data/verified-cutoffs.csv --dry-run
 npm run backtest -- --base-year 2024 --target-year 2025 --sweep
 ```

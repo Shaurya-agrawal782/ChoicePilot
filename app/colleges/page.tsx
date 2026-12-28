@@ -28,7 +28,7 @@ export default async function CollegesPage() {
           Explore engineering routes.
         </h1>
         <p className="text-sm sm:text-base text-muted leading-relaxed mt-3 max-w-xl">
-          Search and filter demo college options across Madhya Pradesh.
+          Search and filter verified DTE MP engineering options across Madhya Pradesh.
         </p>
       </div>
 

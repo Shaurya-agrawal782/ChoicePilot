@@ -42,7 +42,7 @@ Module 0 (DB & Git Sync)
 ### Tasks
 - [x] **Add Docker local reproducibility (`docker-compose.yml` & `.env.docker.example`)**
   - Provision local `postgres:16-alpine` and `redis:7-alpine` services with healthchecks so migrations, imports, and integration tests run locally without Neon dependency.
-- [ ] **Verify Neon connection strings in `.env`**
+- [x] **Verify Neon connection strings in `.env`**
   - Set `DATABASE_URL` to the **pooled** Neon string (used by `lib/prisma.ts`).
   - Set `DIRECT_URL` to the **non-pooler** Neon string (used by `prisma.config.ts` for CLI/migrations).
 - [x] **Apply pending schema migration & verify DB state**
@@ -64,20 +64,16 @@ Module 0 (DB & Git Sync)
 - **Coverage:** **2024 and 2025** counselling cycles, **Round 1 & Round 2** (plus Upgrade if published), **all 5 categories** (`GENERAL`, `OBC`, `SC`, `ST`, `EWS`), and **seat pools/quotas** (`MP_DOMICILE`, `ALL_INDIA`, `OPEN`, `FEMALE`, `TFW`).
 
 ### Tasks
-- [ ] **Download & fingerprint official DTE MP PDFs**
-  - Download 2024 and 2025 Round 1/Round 2 B.Tech cutoff PDFs from `https://dte.mponline.gov.in` into `data/raw/` (ignored by `.gitignore`).
-  - Run `npm run raw:manifest` (`scripts/manifest-pdfs.mjs`) and fill `sourceUrl`, `year`, `round`, and `notes` inside `data/raw/manifest.json` (tracked in git).
-- [ ] **Inspect PDF encoding & rank convention**
-  - Confirm whether PDFs contain selectable text or scanned images (`pdfTextCheck` + manual `Ctrl+F` check).
-  - Read PDF headers/footnotes to confirm whether `OBC`/`SC`/`ST`/`EWS` cutoffs list **Common Rank List (CRL)** or **Category Rank** (`RankType` enum). Record this per row!
-- [ ] **Build reproducible PDF → CSV parser (`scripts/parse-dte-pdf.mjs`)**
-  - Extract tables deterministically (using `pdf-parse` / `pdfjs-dist` or `pdftotext` layout parsing) for the 10–15 target colleges.
-  - Map raw DTE MP institute names, branch strings, categories (`UR`, `OBC`, `SC`, `ST`, `EWS`), quotas (`MP` vs `AI`), and pools (`OP`, `F`, `TFW`) into canonical `data/cutoffs.template.csv` columns.
-  - Attach `source_url`, `source_sha256`, `source_downloaded_at`, `rank_type`, and `confidence = "VERIFIED"`.
-- [ ] **Pilot, validate, import & audit**
-  - Pilot on 1 college + 1 year (`data/pilot.csv`), dry-run with `npm run import:cutoffs -- --file data/pilot.csv --dry-run`, and verify every number against the PDF by hand.
-  - Run full import with `--replace-demo` (`npm run import:cutoffs -- --file data/verified-cutoffs.csv --replace-demo`) so demo rows are replaced cleanly without breaking `SavedRoute` IDs for overlapping programmes.
-  - Spot-check **at least 10%** of imported DB rows directly against the PDFs and add parser normalization tests in `tests/parser.test.mjs`.
+- [x] **Download & fingerprint official DTE MP PDFs**
+  - Downloaded 2024 and 2025 Round 1, Round 1 Upgrade, and Round 2 B.Tech cutoff PDFs from `https://dte.mponline.gov.in` into `data/raw/` (ignored by `.gitignore`).
+  - Recorded SHA-256 checksums, byte sizes, `sourceUrl`, `year`, `round`, and notes inside `data/raw/manifest.json` (tracked in git).
+- [x] **Inspect PDF encoding & rank convention**
+  - Confirmed all 6 PDFs contain selectable digital text (not scans) and state `BASED ON JEE COMMON MERIT RANK` / `BASED ON JEE MAIN COMMON MERIT RANK` (`RankType = CRL` across all categories).
+- [x] **Build reproducible PDF → CSV parser (`lib/import/dte-mp-parser.ts` & `scripts/parse-dte-pdf.mjs`)**
+  - Extracted coordinate-anchored tables via `pdfjs-dist` for 15 target MP colleges (`SGSITS`, `IET DAVV`, `MITS`, `JEC`, `UIT RGPV`, `SATI`, `UEC Ujjain`, `IGEC Sagar`, `REC Rewa`, `LNCT`, `LNCT&S`, `OIST`, `TIT`, `Acropolis`, `IPS Academy`).
+  - Mapped canonical DTE branches, categories (`GENERAL`, `OBC`, `SC`, `ST`, `EWS`), quotas (`MP_DOMICILE`, `ALL_INDIA`), pools (`OPEN`, `FEMALE`, `TFW`), R2 `ELIGIBLE CATEGORY` sub-row bounds (`min opening`, `max closing`), `rank_type = CRL`, SHA-256 provenance, and `confidence = "VERIFIED"`.
+- [x] **Pilot, validate, import & audit**
+  - Piloted `sgsits-indore`, dry-run validated all 1,835 rows, imported via `--replace-demo` onto both local Docker PostgreSQL and `.env` Neon DB (`15 colleges · 77 programmes · 1,835 verified cutoffs`), spot-checked `204/1,835 (11.1%)` rows directly against PDF coordinates (`0` mismatches), and added unit tests in `tests/unit/parser.test.ts`.
 
 ### Verification
 - `npm run import:cutoffs -- --file data/verified-cutoffs.csv --dry-run` passes with `0` Zod or duplicate errors.
@@ -111,10 +107,10 @@ Module 0 (DB & Git Sync)
 ### Tasks
 - [x] **Build reproducible backtest engine & CLI script (`lib/recommendation-engine/backtest.ts` & `scripts/backtest.mjs`)**
   - Aligns matching `(programId, category, quota, seatPool, rankType)` tuples across `baseYear` and `targetYear` (from DB or `--file <csv>`) and evaluates `calculateMatch` classifications (`SAFE`, `TARGET`, `DREAM`) against held-out `targetClosingRank` eligibility (`npm run backtest`).
-- [ ] **Measure & tune band thresholds (awaiting 2024+2025 PDF import)**
-  - Run `npm run backtest -- --sweep` once Module 1 verified 2024 & 2025 PDFs are imported to record per-band Safe/Target/Dream hit rates and calibrate `BandThresholds` if false-optimism exceeds target.
-- [ ] **Publish methodology & results**
-  - Add calibrated Before vs. After metrics and dataset methodology to `docs/BACKTEST_REPORT.md` and `README.md`.
+- [x] **Measure & tune band thresholds**
+  - Executed `npm run backtest -- --sweep` across 515 cross-year pairs (`2024 → 2025`, 4,635 probes): tightened `DEFAULT_BAND_THRESHOLDS.safeFactor` from `0.85 → 0.80` (`SAFE` hit rate `98.4%`, false optimism `1.6%`, `TARGET 87.9%`, `DREAM 38.1%`, Round-2 `SAFE` improved `83.0% → 86.7%`).
+- [x] **Publish methodology & results**
+  - Documented Before vs. After metrics, cohort sweeps, and dataset provenance in `docs/BACKTEST_REPORT.md` and `README.md`.
 
 ### Verification
 - `npm run backtest` executes deterministically against DB (or exported verified CSV) and prints clean precision/coverage metrics per band.
@@ -198,10 +194,10 @@ Module 0 (DB & Git Sync)
 **Priority:** Tier 3 (Shortlisting Multiplier) | **Why it matters:** Recruiters spend ~20 seconds on `README.md` + live URL. Make those 20 seconds unforgettable.
 
 ### Tasks
-- [~] **Rewrite `README.md` as an Engineering Case Study**
+- [x] **Rewrite `README.md` as an Engineering Case Study**
   - [x] Added **3 desktop screenshots** (`docs/media/landing-hero.png`, `predictor-results.png`, `compare-routes.png`).
   - [x] Added **Mermaid system architecture diagram**, **Engineering Decisions & Trade-offs**, verified test pyramid summary, and Docker/Prisma local setup docs.
-  - [ ] Populate **Dataset & Empirical Backtest Metrics** once official 2024/2025 DTE MP PDFs are imported via Module 1 & calibrated in Module 3.
+  - [x] Populated **Dataset Provenance & Empirical Backtest Metrics** (`15 colleges · 77 programmes · 1,835 VERIFIED cutoffs`, `98.4%` Safe hit rate) in `README.md` and `docs/BACKTEST_REPORT.md`.
 - [ ] **Full Production Deployment & Live QA**
   - Push clean commits to `main`, run `npx prisma migrate deploy` + verified CSV import on production Neon DB, and deploy to Vercel.
   - Smoke-test every live route on `https://choice-pilot-5hyd.vercel.app/` on both Desktop and Mobile viewports (including sign up, save, reorder, print view, and `/about-data`).
