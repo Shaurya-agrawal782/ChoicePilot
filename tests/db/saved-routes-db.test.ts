@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { validateReorderProgramIds } from "@/lib/choice-list";
+import { resolveGoogleUser } from "@/lib/auth-helpers";
 import { findUserSavedRoutes } from "@/lib/queries/v1-cutoffs";
 
 const connectionString = process.env.DATABASE_URL;
@@ -152,5 +153,55 @@ test("SavedRoute priority ordering, note edits, reorder transaction, and delete 
   } finally {
     await prisma.savedRoute.deleteMany({ where: { userId: user.id } });
     await prisma.user.delete({ where: { id: user.id } });
+  }
+});
+
+test("Google OAuth user persists passwordless in PostgreSQL and supports SavedRoute", async () => {
+  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const googleEmail = `google-test-${uniqueSuffix}@example.com`;
+  const googleId = `google-sub-${uniqueSuffix}`;
+
+  const created = await resolveGoogleUser(prisma.user, {
+    googleId,
+    email: googleEmail,
+    emailVerified: true,
+    name: "Google Integration User",
+    image: "https://example.com/avatar.png",
+  });
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+
+  try {
+    assert.equal(created.user.passwordHash, null);
+    assert.equal(created.user.googleId, googleId);
+    assert.ok(created.user.emailVerified instanceof Date);
+
+    const program = await prisma.program.findFirst({ select: { id: true } });
+    assert.ok(program, "Expected at least one seeded programme in PostgreSQL");
+
+    await prisma.savedRoute.create({
+      data: {
+        userId: created.user.id,
+        programId: program.id,
+        orderIndex: 0,
+      },
+    });
+
+    const saved = await findUserSavedRoutes(prisma, created.user.id);
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].programId, program.id);
+
+    const repeat = await resolveGoogleUser(prisma.user, {
+      googleId,
+      email: googleEmail,
+      emailVerified: true,
+    });
+    assert.equal(repeat.ok, true);
+    if (repeat.ok) {
+      assert.equal(repeat.user.id, created.user.id);
+    }
+  } finally {
+    await prisma.savedRoute.deleteMany({ where: { userId: created.user.id } });
+    await prisma.user.delete({ where: { id: created.user.id } });
   }
 });
