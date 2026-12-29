@@ -158,7 +158,11 @@ export default function FieldGuideHome() {
           </div>
 
           {/* Right column: Rank-to-shortlist route map */}
-          <div className="w-full max-w-[572px] mx-auto lg:mx-0 lg:justify-self-end">
+          <div
+            data-scroll
+            data-scroll-speed="0.04"
+            className="w-full max-w-[572px] mx-auto lg:mx-0 lg:justify-self-end will-change-transform"
+          >
             <div
               className="relative w-full aspect-[572/465] rounded-[26px] bg-map border border-[#D1E2D3] overflow-hidden select-none"
               aria-label="Illustrative rank to shortlist route map"

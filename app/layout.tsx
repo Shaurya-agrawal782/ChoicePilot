@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Manrope, Inter, IBM_Plex_Mono } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
+import SmoothScrollProvider from "@/components/SmoothScrollProvider";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -37,7 +38,9 @@ export default function RootLayout({
       className={`${manrope.variable} ${inter.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-paper text-ink">
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <SmoothScrollProvider>{children}</SmoothScrollProvider>
+        </SessionProvider>
       </body>
     </html>
   );

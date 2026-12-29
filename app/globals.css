@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "locomotive-scroll/dist/locomotive-scroll.css";
 
 :root {
   /* ChoicePilot Field Guide Tokens (from Figma) */
@@ -105,6 +106,12 @@ body {
 }
 
 @media print {
+  html.lenis,
+  html.lenis body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   body {
     background-color: #FFFFFF !important;
     color: #142B27 !important;
