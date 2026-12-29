@@ -1,6 +1,9 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import WorkspaceHeader from "@/components/WorkspaceHeader";
+import PageIntroBand from "@/components/PageIntroBand";
+import PlanningFooter from "@/components/PlanningFooter";
 import AdminConsoleClient from "@/components/admin/AdminConsoleClient";
 
 export const dynamic = "force-dynamic";
@@ -14,74 +17,64 @@ export default async function AdminPage() {
 
   if (session.user.role !== "ADMIN") {
     return (
-      <main className="min-h-screen bg-paper text-ink flex items-center justify-center p-6">
-        <div className="bg-surface border border-border rounded-2xl p-8 max-w-md w-full text-center shadow-sm">
-          <span className="data-label text-[10px] font-mono font-bold tracking-widest px-2.5 py-1 rounded border uppercase text-warning bg-warning/5 border-warning/20">
-            Access Denied
-          </span>
-          <h1 className="display-heading text-2xl font-normal leading-tight text-ink mt-6 mb-3">
-            Admin privilege required.
-          </h1>
-          <p className="text-sm text-muted mb-8 leading-relaxed">
-            Your account does not have administrator permissions. If you believe this is an error, please contact support.
-          </p>
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors w-full"
-          >
-            Back to Dashboard
-          </Link>
+      <main className="min-h-screen flex flex-col bg-paper text-ink">
+        <WorkspaceHeader mode="admin" />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="bg-surface border border-border rounded-[16px] p-8 max-w-md w-full text-center">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-target-bg text-target data-label text-[10px] font-mono font-medium uppercase tracking-[0.06em]">
+              Access Denied
+            </span>
+            <h1 className="display-heading text-[26px] text-ink mt-5 mb-2">
+              Admin privilege required.
+            </h1>
+            <p className="text-[13px] text-muted mb-6 leading-relaxed">
+              Your account does not have administrator permissions. Student accounts cannot view or modify counselling records.
+            </p>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center px-5 py-2.5 text-[13px] font-semibold text-surface bg-primary hover:bg-primary-hover rounded-[9px] transition-colors w-full"
+            >
+              Back to my list
+            </Link>
+          </div>
         </div>
+        <PlanningFooter internal />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-paper text-ink pb-24">
-      {/* Header */}
-      <div className="border-b border-border/60 bg-surface">
-        <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between">
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase">
-            ChoicePilot Admin
-          </span>
-          <div className="flex items-center gap-6">
-            <span className="data-label text-xs font-mono text-muted">
-              {session.user.name ?? session.user.email} (ADMIN)
-            </span>
-            <Link
-              href="/dashboard"
-              className="data-label text-xs font-mono font-semibold text-muted hover:text-ink transition-colors uppercase tracking-wider"
-            >
-              Exit Console
-            </Link>
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
+      <WorkspaceHeader mode="admin" />
+      <PageIntroBand
+        eyebrow="INTERNAL / RESTRICTED"
+        title="Data management"
+        subtitle="Maintain counselling data and check provenance before publishing."
+      />
+
+      <div className="flex-1 w-full max-w-[1280px] mx-auto px-5 md:px-10 py-8">
+        {/* Restricted access banner matching Figma 11 */}
+        <div className="bg-target-bg border border-[#E6C29B] rounded-[14px] px-5 py-3.5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="data-label text-[10px] font-mono font-medium uppercase tracking-[0.06em] text-target">
+              RESTRICTED ACCESS · ADMIN ACCOUNTS ONLY
+            </p>
+            <p className="text-[13px] text-ink mt-0.5">
+              Student accounts cannot view or change these records. Source links and confidence labels are required before verification.
+            </p>
           </div>
+          <Link
+            href="/dashboard"
+            className="shrink-0 self-start sm:self-center inline-flex items-center justify-center px-3.5 py-2 rounded-[9px] border border-[#E6C29B] bg-surface hover:bg-paper text-ink text-[12px] font-semibold transition-colors whitespace-nowrap"
+          >
+            Exit console
+          </Link>
         </div>
+
+        <AdminConsoleClient />
       </div>
 
-      {/* Hero */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-8">
-        <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-2">
-          ADMIN DATA CONSOLE
-        </span>
-        <h1 className="display-heading text-3xl sm:text-4xl font-normal leading-tight text-ink">
-          Manage counselling data.
-        </h1>
-        <p className="text-sm sm:text-base text-muted leading-relaxed mt-2 max-w-xl">
-          Maintain colleges, programmes, cutoff records and source confidence used by ChoicePilot.
-        </p>
-      </div>
-
-      {/* Admin Management console client area */}
-      <AdminConsoleClient />
-
-      <div className="max-w-7xl mx-auto px-6 md:px-12 mt-8">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider rounded-full border border-border hover:bg-border/10 text-ink transition-colors"
-        >
-          ← Back to Dashboard
-        </Link>
-      </div>
+      <PlanningFooter internal />
     </main>
   );
 }

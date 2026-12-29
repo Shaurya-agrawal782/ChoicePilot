@@ -3,15 +3,15 @@ import Link from "next/link";
 import { Category, BranchCode, DomicileQuota, SeatPool } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
+import PageIntroBand from "@/components/PageIntroBand";
+import PlanningFooter from "@/components/PlanningFooter";
 import ScoreBar from "@/components/ui/ScoreBar";
 import { formatFee } from "@/lib/formatters";
 import {
   BAND_CONFIG,
   CONFIDENCE_BADGE_MAP,
-  EXAM_LABELS,
   PRIORITY_OPTIONS,
   RANK_TYPE_LABELS,
-  TYPE_COLORS,
   TYPE_LABELS,
 } from "@/lib/constants";
 import {
@@ -27,11 +27,15 @@ import {
   calculateMatch,
   type ProgrammeForScoring,
   type Priority,
+  type Recommendation,
 } from "@/lib/recommendation-engine/calculate-match";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
-  title: "Compare Counselling Routes — ChoicePilot",
-  description: "Compare your strongest engineering counselling routes side-by-side.",
+  title: "Compare Routes — ChoicePilot",
+  description:
+    "Review fees, historical closing ranks and placement disclosures side by side.",
 };
 
 const VALID_PRIORITIES = new Set<string>(PRIORITY_OPTIONS.map((p) => p.value));
@@ -40,293 +44,360 @@ const VALID_CATEGORIES = new Set<string>(Object.values(Category));
 const VALID_QUOTAS = new Set<string>(Object.values(DomicileQuota));
 const VALID_POOLS = new Set<string>(Object.values(SeatPool));
 
+function buildRemoveUrl(
+  allIds: string[],
+  removeId: string,
+  currentParams: Record<string, string | undefined>,
+  fallbackUrl: string
+): string {
+  const remaining = allIds.filter((id) => id !== removeId);
+  if (remaining.length < 2) return fallbackUrl;
+  const sp = new URLSearchParams();
+  sp.set("programs", remaining.join(","));
+  for (const [k, v] of Object.entries(currentParams)) {
+    if (k !== "programs" && v) sp.set(k, v);
+  }
+  return `/compare?${sp.toString()}`;
+}
+
 function CompareEmptyState({
   backUrl,
-  backLabel,
   title,
   message,
   ctaLabel,
 }: {
   backUrl: string;
-  backLabel: string;
   title: string;
   message: string;
   ctaLabel: string;
 }) {
   return (
-    <main className="min-h-screen bg-paper text-ink pb-24">
-      <WorkspaceHeader backHref={backUrl} backLabel={backLabel} />
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
+      <WorkspaceHeader active="compare" />
+      <PageIntroBand
+        eyebrow="COMPARE / ROUTE MATRIX"
+        title="Compare the trade-offs."
+        subtitle="Review fees, historical closing ranks and placement disclosures side by side."
+      />
 
-      <div className="max-w-xl mx-auto px-6 pt-24 text-center">
-        <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-3">
-          ROUTE COMPARISON
-        </span>
-        <h1 className="display-heading text-3xl sm:text-4xl font-normal leading-tight text-ink mb-4">
-          {title}
-        </h1>
-        <p className="text-sm text-muted mb-8 leading-relaxed">{message}</p>
-        <Link
-          href={backUrl}
-          className="inline-flex items-center justify-center px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors"
-        >
-          {ctaLabel}
-        </Link>
+      <div className="flex-1 w-full max-w-[1280px] mx-auto px-5 md:px-10 py-10">
+        <div className="bg-surface border border-border rounded-[16px] p-8 sm:p-12 text-center max-w-xl mx-auto">
+          <p className="data-label text-[10px] font-mono font-medium uppercase tracking-[0.06em] text-primary mb-2">
+            ROUTE COMPARISON
+          </p>
+          <h2 className="display-heading text-[26px] tracking-[-0.02em] text-ink">
+            {title}
+          </h2>
+          <p className="text-[14px] text-muted mt-2 leading-relaxed">{message}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              href={backUrl}
+              className="inline-flex items-center justify-center px-5 py-2.5 rounded-[9px] bg-primary hover:bg-primary-hover text-surface text-[13px] font-semibold transition-colors"
+            >
+              {ctaLabel}
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center px-5 py-2.5 rounded-[9px] border border-border bg-surface hover:bg-tint text-ink text-[13px] font-semibold transition-colors"
+            >
+              Open my list
+            </Link>
+          </div>
+        </div>
       </div>
+
+      <PlanningFooter />
     </main>
   );
 }
 
-function ShortlistComparisonView({
-  programs,
-  backUrl,
-  backLabel,
-}: {
-  programs: ProgramWithV1Cutoff[];
-  backUrl: string;
-  backLabel: string;
-}) {
-  let lowestRankProg: ProgramWithV1Cutoff | null = null;
-  let lowestFeeProg: ProgramWithV1Cutoff | null = null;
-  let highestPkgProg: ProgramWithV1Cutoff | null = null;
+interface CompareColumn {
+  id: string;
+  collegeName: string;
+  collegeSlug: string;
+  branchCode: string;
+  city: string;
+  type: string;
+  annualFee: number | null;
+  averagePackage: number | null;
+  highestPackage: number | null;
+  placementYear: string | null;
+  closingRank: number | null;
+  referenceText: string;
+  confidence: string | null;
+  removeHref: string;
+  rec?: Recommendation;
+}
 
-  for (const p of programs) {
-    const closing = p.cutoffs[0]?.closingRank ?? null;
-    if (closing !== null) {
-      const currentBest = lowestRankProg?.cutoffs[0]?.closingRank ?? Infinity;
-      if (!lowestRankProg || closing < currentBest) {
-        lowestRankProg = p;
-      }
-    }
-    if (p.annualFee !== null) {
-      if (!lowestFeeProg || p.annualFee < (lowestFeeProg.annualFee ?? Infinity)) {
-        lowestFeeProg = p;
-      }
-    }
-    if (p.averagePackage !== null) {
-      if (
-        !highestPkgProg ||
-        p.averagePackage > (highestPkgProg.averagePackage ?? -Infinity)
-      ) {
-        highestPkgProg = p;
-      }
-    }
-  }
+function CompareMatrix({
+  eyebrowNote,
+  subNote,
+  addHref,
+  columns,
+  poolNotice,
+}: {
+  eyebrowNote: string;
+  subNote: string;
+  addHref: string;
+  columns: CompareColumn[];
+  poolNotice: string;
+}) {
+  const colCountClass =
+    columns.length === 3
+      ? "grid-cols-[170px_repeat(3,minmax(210px,1fr))]"
+      : "grid-cols-[180px_repeat(2,minmax(220px,1fr))]";
+
+  const rows: ReadonlyArray<{
+    label: string;
+    render: (c: CompareColumn) => React.ReactNode;
+  }> = [
+    {
+      label: "Annual tuition",
+      render: (c) => (
+        <span className="data-label text-[15px] font-mono font-medium text-ink tabular-nums">
+          {c.annualFee !== null ? formatFee(c.annualFee) : "Unavailable"}
+        </span>
+      ),
+    },
+    {
+      label: "Estimated 4-year tuition",
+      render: (c) => (
+        <span className="data-label text-[15px] font-mono font-medium text-ink tabular-nums">
+          {c.annualFee !== null ? `≈ ${formatFee(c.annualFee * 4)}` : "Unavailable"}
+        </span>
+      ),
+    },
+    {
+      label: "Avg / median package",
+      render: (c) => (
+        <span className="data-label text-[15px] font-mono font-medium text-ink tabular-nums">
+          {c.averagePackage !== null
+            ? `₹${c.averagePackage.toFixed(1)}L`
+            : "Unavailable"}
+        </span>
+      ),
+    },
+    {
+      label: "Highest package",
+      render: (c) => (
+        <span className="text-[14px] font-semibold text-ink">
+          {c.highestPackage !== null
+            ? `₹${c.highestPackage.toFixed(1)}L`
+            : "Unavailable"}
+        </span>
+      ),
+    },
+    {
+      label: "Historical closing rank",
+      render: (c) => (
+        <div>
+          <span className="data-label text-[14px] font-mono font-medium text-ink tabular-nums">
+            {c.closingRank !== null
+              ? c.closingRank.toLocaleString("en-IN")
+              : "Not supplied"}
+          </span>
+          {c.closingRank !== null && (
+            <p className="text-[11px] text-muted mt-0.5">{c.referenceText}</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      label: "Placement disclosure",
+      render: (c) => (
+        <span className="text-[13px] font-semibold text-ink">
+          {c.placementYear
+            ? `Reported (${c.placementYear})`
+            : c.averagePackage !== null || c.highestPackage !== null
+              ? "Reported disclosure"
+              : "Unavailable"}
+        </span>
+      ),
+    },
+  ];
+
+  const hasScored = columns.some((c) => Boolean(c.rec));
 
   return (
-    <main className="min-h-screen bg-paper text-ink pb-24">
-      <WorkspaceHeader backHref={backUrl} backLabel={backLabel} />
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
+      <WorkspaceHeader active="compare" />
+      <PageIntroBand
+        eyebrow="COMPARE / ROUTE MATRIX"
+        title="Compare the trade-offs."
+        subtitle="Review fees, historical closing ranks and placement disclosures side by side."
+      />
 
-      <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-10">
-        <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-2">
-          SHORTLIST COMPARISON
-        </span>
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="display-heading text-3xl sm:text-4xl lg:text-5xl font-normal leading-tight text-ink mb-3">
-              Compare your shortlisted routes.
-            </h1>
-            <p className="text-sm sm:text-base text-muted max-w-2xl leading-relaxed">
-              Side-by-side fees, historical cutoffs, and placement indicators from your saved list.
-            </p>
+      <div className="flex-1 w-full max-w-[1280px] mx-auto px-5 md:px-10 py-8 md:py-10 flex flex-col gap-5">
+        <div className="bg-surface border border-border rounded-[16px] p-5 sm:p-6">
+          {/* Card top bar */}
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+            <div>
+              <p className="data-label text-[10px] font-mono font-medium uppercase tracking-[0.06em] text-primary">
+                {eyebrowNote}
+              </p>
+              <p className="text-[12px] text-muted mt-0.5">{subNote}</p>
+            </div>
+            <Link
+              href={addHref}
+              className="inline-flex items-center justify-center px-3.5 py-2 rounded-[9px] border border-border bg-surface hover:bg-tint text-primary text-[12px] font-semibold transition-colors whitespace-nowrap"
+            >
+              + Add a route
+            </Link>
           </div>
-          <Link
-            href="/predictor"
-            className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-primary border border-primary/30 bg-surface hover:bg-primary/5 rounded-full transition-colors shrink-0"
-          >
-            Score with My Rank →
-          </Link>
+
+          {/* Scrollable Matrix */}
+          <div className="overflow-x-auto -mx-2 px-2">
+            <div className="min-w-[640px]">
+              {/* Column Headers */}
+              <div className={`grid ${colCountClass} gap-3 mb-2`}>
+                <div />
+                {columns.map((col) => {
+                  const band = col.rec ? BAND_CONFIG[col.rec.chanceBand] : null;
+                  const conf = col.confidence
+                    ? CONFIDENCE_BADGE_MAP[col.confidence]
+                    : null;
+                  return (
+                    <div
+                      key={col.id}
+                      className="bg-tint rounded-[14px] p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="data-label text-[9px] font-mono font-medium uppercase tracking-[0.06em] text-primary">
+                            {TYPE_LABELS[col.type] ?? col.type}
+                          </span>
+                          {band ? (
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded-[5px] border data-label text-[8px] font-mono font-medium uppercase ${band.bgClass} ${band.textClass} ${band.borderClass}`}
+                            >
+                              {band.label}
+                            </span>
+                          ) : (
+                            conf && (
+                              <span
+                                className={`inline-flex items-center px-1.5 py-0.5 rounded-[5px] data-label text-[8px] font-mono font-medium uppercase ${conf.className}`}
+                              >
+                                {conf.label}
+                              </span>
+                            )
+                          )}
+                        </div>
+                        <h2 className="display-heading text-[20px] leading-tight tracking-[-0.02em] text-ink">
+                          <Link
+                            href={`/colleges/${col.collegeSlug}`}
+                            className="hover:text-primary transition-colors"
+                          >
+                            {col.collegeName}
+                          </Link>
+                        </h2>
+                        <p className="text-[12px] text-muted mt-0.5">
+                          {col.branchCode} · {col.city}
+                        </p>
+                      </div>
+
+                      <div>
+                        <Link
+                          href={col.removeHref}
+                          prefetch={false}
+                          className="inline-flex items-center justify-center px-3 py-1.5 rounded-[8px] bg-surface border border-border text-[11px] font-semibold text-ink hover:bg-paper transition-colors"
+                        >
+                          Remove
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Match score row (Predictor mode only) */}
+              {hasScored && (
+                <div
+                  className={`grid ${colCountClass} gap-3 py-4 border-b border-border/80 items-start`}
+                >
+                  <div className="text-[12px] font-medium text-muted pt-1">
+                    Match score / 100
+                  </div>
+                  {columns.map((col) => (
+                    <div key={col.id} className="px-1">
+                      {col.rec ? (
+                        <div>
+                          <p className="data-label text-[22px] font-mono font-medium text-ink leading-none tabular-nums mb-3">
+                            {col.rec.finalScore}
+                            <span className="text-muted text-[13px]"> / 100</span>
+                          </p>
+                          <div className="flex flex-col gap-1.5">
+                            <ScoreBar
+                              label="Rank fit"
+                              value={col.rec.scoreBreakdown.cutoffFit}
+                              max={col.rec.scoreWeights.cutoffFit}
+                            />
+                            <ScoreBar
+                              label="Branch fit"
+                              value={col.rec.scoreBreakdown.branchFit}
+                              max={col.rec.scoreWeights.branchFit}
+                            />
+                            <ScoreBar
+                              label="Fee fit"
+                              value={col.rec.scoreBreakdown.budgetFit}
+                              max={col.rec.scoreWeights.budgetFit}
+                            />
+                            <ScoreBar
+                              label="City fit"
+                              value={col.rec.scoreBreakdown.locationFit}
+                              max={col.rec.scoreWeights.locationFit}
+                            />
+                            <ScoreBar
+                              label="Placement"
+                              value={col.rec.scoreBreakdown.placementFit}
+                              max={col.rec.scoreWeights.placementFit}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-[13px] text-muted">—</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Standard Matrix Rows */}
+              {rows.map((row) => (
+                <div
+                  key={row.label}
+                  className={`grid ${colCountClass} gap-3 py-3.5 border-b border-border/80 last:border-b-0 items-center`}
+                >
+                  <div className="text-[12px] font-medium text-muted">
+                    {row.label}
+                  </div>
+                  {columns.map((col) => (
+                    <div key={col.id} className="px-1">
+                      {row.render(col)}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-[11px] text-muted mt-4">
+            Four-year estimates assume the same annual tuition throughout and exclude living costs and fee changes.
+          </p>
         </div>
-        <div className="mt-5 flex items-start gap-2.5 bg-border/30 border border-border rounded-lg px-4 py-3 max-w-2xl">
-          <span className="text-muted shrink-0 mt-px">⚠</span>
-          <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
-            {V1_POOL_NOTICE}
+
+        {/* Context Callout */}
+        <div className="bg-tint border border-border rounded-[16px] px-5 py-4">
+          <p className="data-label text-[10px] font-mono font-medium uppercase tracking-[0.06em] text-primary">
+            READ THE NUMBERS IN CONTEXT
+          </p>
+          <p className="text-[13px] text-muted mt-1 leading-relaxed">
+            Unavailable is not zero. Compare closing ranks only for the same year, round, category, quota and seat pool.{" "}
+            {poolNotice}
           </p>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 md:px-12 mb-12">
-        <div
-          className={`grid grid-cols-1 gap-6 ${
-            programs.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"
-          }`}
-        >
-          {programs.map((prog) => {
-            const typeColor =
-              TYPE_COLORS[prog.college.type] ??
-              "text-muted bg-border/30 border-border";
-            const typeLabel = TYPE_LABELS[prog.college.type] ?? prog.college.type;
-            const closingRank = prog.cutoffs[0]?.closingRank ?? null;
-            const confidence = prog.cutoffs[0]?.source?.confidence ?? null;
-
-            return (
-              <div
-                key={prog.id}
-                className="bg-surface border border-border rounded-2xl p-6 shadow-sm flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <span
-                      className={`data-label text-[9px] font-mono font-bold tracking-widest px-2.5 py-0.5 rounded border uppercase ${typeColor}`}
-                    >
-                      {typeLabel}
-                    </span>
-                    {confidence && (
-                      <span className="data-label text-[9px] font-mono uppercase tracking-wider text-muted">
-                        {confidence === "VERIFIED"
-                          ? "Verified"
-                          : confidence === "PARTIALLY_VERIFIED"
-                            ? "Partial"
-                            : "Demo"}
-                      </span>
-                    )}
-                  </div>
-
-                  <Link
-                    href={`/colleges/${prog.college.slug}`}
-                    className="text-lg font-semibold text-ink hover:text-primary transition-colors leading-tight block mb-1"
-                  >
-                    {prog.college.name}
-                  </Link>
-                  <p className="data-label text-xs font-mono text-muted mb-0.5">
-                    {prog.branchName} · {prog.degree}
-                  </p>
-                  <p className="data-label text-[10px] font-mono text-muted/70 mb-6">
-                    {prog.college.city}, {prog.college.state} ·{" "}
-                    {EXAM_LABELS[prog.examAccepted] ?? prog.examAccepted}
-                  </p>
-
-                  <div className="grid grid-cols-2 gap-4 py-4 border-t border-border/50">
-                    <div>
-                      <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {closingRank !== null
-                          ? closingRank.toLocaleString("en-IN")
-                          : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Closing Rank
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {prog.annualFee !== null ? formatFee(prog.annualFee) : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Annual Fee
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {prog.annualFee !== null
-                          ? formatFee(prog.annualFee * 4)
-                          : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Est. 4-Yr Tuition
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="data-label text-sm font-mono font-semibold text-safe">
-                        {prog.averagePackage !== null
-                          ? `₹${prog.averagePackage.toFixed(1)}L`
-                          : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Avg / Median Package
-                      </div>
-                    </div>
-
-                    <div className="col-span-2">
-                      <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {prog.highestPackage !== null
-                          ? `₹${prog.highestPackage.toFixed(1)}L`
-                          : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Highest Package
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-6 md:px-12">
-        <div className="bg-surface border border-border rounded-2xl p-6 sm:p-8">
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-6">
-            HIGHLIGHTS SUMMARY
-          </span>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
-                Most Competitive Cutoff
-              </span>
-              {lowestRankProg && lowestRankProg.cutoffs[0] ? (
-                <>
-                  <p className="text-base font-semibold text-ink leading-tight">
-                    {lowestRankProg.college.name}
-                  </p>
-                  <p className="data-label text-[11px] font-mono text-primary mt-1">
-                    {lowestRankProg.branchName} · Rank{" "}
-                    {lowestRankProg.cutoffs[0].closingRank.toLocaleString("en-IN")}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-muted">Cutoff details unavailable.</p>
-              )}
-            </div>
-
-            <div>
-              <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
-                Lowest Four-Year Tuition
-              </span>
-              {lowestFeeProg ? (
-                <>
-                  <p className="text-base font-semibold text-ink leading-tight">
-                    {lowestFeeProg.college.name}
-                  </p>
-                  <p className="data-label text-[11px] font-mono text-safe mt-1">
-                    {lowestFeeProg.branchName} · Est:{" "}
-                    {formatFee((lowestFeeProg.annualFee ?? 0) * 4)}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-muted">Tuition details unavailable.</p>
-              )}
-            </div>
-
-            <div>
-              <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
-                Strongest Placement Indicator
-              </span>
-              {highestPkgProg ? (
-                <>
-                  <p className="text-base font-semibold text-ink leading-tight">
-                    {highestPkgProg.college.name}
-                  </p>
-                  <p className="data-label text-[11px] font-mono text-safe mt-1">
-                    {highestPkgProg.branchName} · Avg: ₹
-                    {(highestPkgProg.averagePackage ?? 0).toFixed(1)}L
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-muted">Placement details unavailable.</p>
-              )}
-            </div>
-          </div>
-
-          <div className="border-t border-border/50 pt-5 mt-6">
-            <p className="data-label text-[10px] font-mono text-muted/70 leading-relaxed">
-              Based on available historical counselling cutoffs. Historical figures do not guarantee future admissions.
-            </p>
-          </div>
-        </div>
-      </div>
+      <PlanningFooter />
     </main>
   );
 }
@@ -347,6 +418,7 @@ export default async function ComparePage({
     source?: string;
   }>;
 }) {
+  const rawParams = await searchParams;
   const {
     programs = "",
     rank = "",
@@ -358,7 +430,7 @@ export default async function ComparePage({
     quota = V1_QUOTA,
     seatPool = V1_SEAT_POOL,
     source = "",
-  } = await searchParams;
+  } = rawParams;
 
   const isFromDashboard = source === "dashboard";
   const quotaVal = VALID_QUOTAS.has(quota) ? (quota as DomicileQuota) : V1_QUOTA;
@@ -378,9 +450,6 @@ export default async function ComparePage({
     : backQuery
       ? `/predictor?${backQuery}`
       : "/predictor";
-  const backLabel = isFromDashboard
-    ? "← Back to Dashboard"
-    : "← Back to Predictor";
 
   const programIds = Array.from(new Set(programs.split(",").filter(Boolean)));
 
@@ -388,14 +457,13 @@ export default async function ComparePage({
     return (
       <CompareEmptyState
         backUrl={backUrl}
-        backLabel={backLabel}
-        title="Compare your strongest options."
+        title="Select 2 to 3 routes."
         message={
           isFromDashboard
-            ? "Select between 2 and 3 saved routes from your dashboard to compare them side by side."
-            : "Comparison requires selecting between 2 and 3 counselling routes. Please go back to the predictor and select your preferences first."
+            ? "Select between 2 and 3 saved routes from your list to compare them side by side."
+            : "Comparison requires selecting between 2 and 3 counselling routes from Predictor or your saved list."
         }
-        ctaLabel={isFromDashboard ? "Back to Dashboard" : "Back to Predictor"}
+        ctaLabel={isFromDashboard ? "Back to my list" : "Go to Predictor"}
       />
     );
   }
@@ -411,36 +479,59 @@ export default async function ComparePage({
     { quota: quotaVal, seatPool: seatPoolVal }
   );
 
-  // Preserve requested program order
   const orderedPrograms = programIds
     .map((id) => fetchedPrograms.find((p) => p.id === id))
-    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    .filter((p): p is ProgramWithV1Cutoff => Boolean(p));
 
   const hasRankOrBranches = Boolean(rank.trim() || branches.trim());
 
-  // Shortlist mode when launched from Dashboard or without predictor params
+  // Shortlist mode (from Dashboard or without predictor params)
   if (isFromDashboard || !hasRankOrBranches) {
     if (orderedPrograms.length < 2) {
       return (
         <CompareEmptyState
           backUrl={backUrl}
-          backLabel={backLabel}
           title="Routes not found."
           message="Fewer than two selected programmes were found. Please return and choose again."
-          ctaLabel={isFromDashboard ? "Back to Dashboard" : "Back to Predictor"}
+          ctaLabel={isFromDashboard ? "Back to my list" : "Go to Predictor"}
         />
       );
     }
 
+    const columns: CompareColumn[] = orderedPrograms.map((p) => {
+      const c = p.cutoffs[0] ?? null;
+      return {
+        id: p.id,
+        collegeName: p.college.name,
+        collegeSlug: p.college.slug,
+        branchCode: p.branchCode,
+        city: p.college.city,
+        type: p.college.type,
+        annualFee: p.annualFee,
+        averagePackage: p.averagePackage,
+        highestPackage: p.highestPackage,
+        placementYear: p.placementYear ?? null,
+        closingRank: c?.closingRank ?? null,
+        referenceText: c
+          ? `${c.year} R${c.round} · ${c.rankType ? (RANK_TYPE_LABELS[c.rankType] ?? c.rankType) : "CRL"}`
+          : "",
+        confidence: c?.source?.confidence ?? null,
+        removeHref: buildRemoveUrl(programIds, p.id, rawParams, backUrl),
+      };
+    });
+
     return (
-      <ShortlistComparisonView
-        programs={orderedPrograms}
-        backUrl={backUrl}
-        backLabel={backLabel}
+      <CompareMatrix
+        eyebrowNote={`${columns.length} ROUTES / SHORTLIST COMPARISON`}
+        subNote="Match scores are shown only when comparison starts from Predictor."
+        addHref="/dashboard"
+        columns={columns}
+        poolNotice={V1_POOL_NOTICE}
       />
     );
   }
 
+  // Scored Predictor comparison mode
   const forScoring: ProgrammeForScoring[] = orderedPrograms
     .filter((p) => p.cutoffs.length > 0)
     .map((p) => ({
@@ -465,9 +556,8 @@ export default async function ComparePage({
     return (
       <CompareEmptyState
         backUrl={backUrl}
-        backLabel={backLabel}
         title="Invalid routes."
-        message="One or more of the selected routes could not be found or scored for the selected category. Please return to the predictor and choose again."
+        message="One or more of the selected routes could not be scored for this category. Please return to the predictor and choose again."
         ctaLabel="Back to Predictor"
       />
     );
@@ -486,9 +576,8 @@ export default async function ComparePage({
     return (
       <CompareEmptyState
         backUrl={backUrl}
-        backLabel={backLabel}
         title="Predictor inputs required."
-        message="Comparison scores depend on your JEE Main rank and branch preferences. Please generate recommendations in the predictor first."
+        message="Comparison scores depend on your JEE Main rank and branch preferences. Please run Predictor first."
         ctaLabel="Back to Predictor"
       />
     );
@@ -498,7 +587,8 @@ export default async function ComparePage({
     rank: rankNum,
     preferredBranches,
     preferredCity: city || undefined,
-    maxAnnualFee: !Number.isNaN(maxFeeNum) && maxFeeNum > 0 ? maxFeeNum : undefined,
+    maxAnnualFee:
+      !Number.isNaN(maxFeeNum) && maxFeeNum > 0 ? maxFeeNum : undefined,
     priority: priorityVal,
   });
 
@@ -508,285 +598,48 @@ export default async function ComparePage({
     ...scoredResult.dream,
   ];
 
-  const compared = forScoring
-    .map((fs) => allScored.find((r) => r.programmeId === fs.id))
-    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+  const columns: CompareColumn[] = orderedPrograms
+    .map((p) => {
+      const rec = allScored.find((r) => r.programmeId === p.id);
+      if (!rec) return null;
+      return {
+        id: p.id,
+        collegeName: p.college.name,
+        collegeSlug: p.college.slug,
+        branchCode: p.branchCode,
+        city: p.college.city,
+        type: p.college.type,
+        annualFee: p.annualFee,
+        averagePackage: p.averagePackage,
+        highestPackage: p.highestPackage,
+        placementYear: p.placementYear ?? null,
+        closingRank: rec.closingRank,
+        referenceText: `${rec.referenceYear ?? "—"} R${rec.referenceRound ?? 1} · ${RANK_TYPE_LABELS[rec.rankType] ?? rec.rankType}`,
+        confidence: rec.sourceConfidence,
+        removeHref: buildRemoveUrl(programIds, p.id, rawParams, backUrl),
+        rec,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
-  if (compared.length < 2) {
+  if (columns.length < 2) {
     return (
       <CompareEmptyState
         backUrl={backUrl}
-        backLabel={backLabel}
         title="Routes out of range."
-        message="Fewer than two selected routes matched your current rank, branch, and budget filters. Please return to the predictor and select eligible routes."
+        message="Fewer than two selected routes fall within the historical Safe, Target or Dream bands for this rank."
         ctaLabel="Back to Predictor"
       />
     );
   }
 
-  let highestScoreRoute = compared[0];
-  for (const r of compared) {
-    if (r.finalScore > highestScoreRoute.finalScore) {
-      highestScoreRoute = r;
-    }
-  }
-
-  let lowestTuitionRoute: (typeof compared)[number] | null = null;
-  for (const r of compared) {
-    if (r.annualFee !== null) {
-      if (
-        !lowestTuitionRoute ||
-        r.annualFee < (lowestTuitionRoute.annualFee ?? Infinity)
-      ) {
-        lowestTuitionRoute = r;
-      }
-    }
-  }
-
-  let highestPlacementRoute: (typeof compared)[number] | null = null;
-  for (const r of compared) {
-    if (r.averagePackage !== null) {
-      if (
-        !highestPlacementRoute ||
-        r.averagePackage > (highestPlacementRoute.averagePackage ?? -Infinity)
-      ) {
-        highestPlacementRoute = r;
-      }
-    }
-  }
-
   return (
-    <main className="min-h-screen bg-paper text-ink pb-24">
-      <WorkspaceHeader backHref={backUrl} backLabel={backLabel} />
-
-      {/* Hero Header */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-10">
-        <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-2">
-          ROUTE COMPARISON
-        </span>
-        <h1 className="display-heading text-3xl sm:text-4xl lg:text-5xl font-normal leading-tight text-ink mb-3">
-          Compare your strongest options.
-        </h1>
-        <p className="text-sm sm:text-base text-muted max-w-2xl leading-relaxed">
-          Understand the trade-offs before placing a route in your counselling plan.
-        </p>
-        <div className="mt-5 flex items-start gap-2.5 bg-border/30 border border-border rounded-lg px-4 py-3 max-w-2xl">
-          <span className="text-muted shrink-0 mt-px">⚠</span>
-          <p className="data-label text-[10px] sm:text-xs font-mono text-muted leading-relaxed">
-            {describeCutoffPoolNotice(quotaVal, seatPoolVal)}
-          </p>
-        </div>
-      </div>
-
-      {/* Comparison Grid */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 mb-12">
-        <div
-          className={`grid grid-cols-1 gap-6 ${
-            compared.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"
-          }`}
-        >
-          {compared.map((rec) => {
-            const band = BAND_CONFIG[rec.chanceBand];
-            return (
-              <div
-                key={rec.programmeId}
-                className="bg-surface border border-border rounded-2xl p-6 shadow-sm flex flex-col justify-between"
-              >
-                <div>
-                  {/* Badge & Source Trust */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <span
-                      className={`data-label text-[9px] font-mono font-bold tracking-widest px-2.5 py-0.5 rounded border uppercase ${band.textClass} ${band.bgClass} ${band.borderClass}`}
-                    >
-                      {band.label}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {rec.sourceConfidence && (
-                        <span
-                          className={`data-label text-[9px] font-mono font-semibold px-2 py-0.5 rounded border uppercase ${
-                            CONFIDENCE_BADGE_MAP[rec.sourceConfidence]?.className ??
-                            "text-muted bg-border/30 border-border"
-                          }`}
-                        >
-                          {CONFIDENCE_BADGE_MAP[rec.sourceConfidence]?.label ??
-                            rec.sourceConfidence}
-                        </span>
-                      )}
-                      <span className="data-label text-[9px] font-mono text-muted px-2 py-0.5 rounded border border-border/60 bg-paper uppercase">
-                        {rec.referenceYear
-                          ? `${rec.referenceYear} R${rec.referenceRound ?? 1}`
-                          : "Ref"}{" "}
-                        · {RANK_TYPE_LABELS[rec.rankType] ?? rec.rankType}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* College Name & details */}
-                  <Link
-                    href={`/colleges/${rec.college.slug}`}
-                    className="text-lg font-semibold text-ink hover:text-primary transition-colors leading-tight block mb-1"
-                  >
-                    {rec.college.name}
-                  </Link>
-                  <p className="data-label text-xs font-mono text-muted mb-0.5">
-                    {rec.programmeName} · {rec.degree}
-                  </p>
-                  <p className="data-label text-[10px] font-mono text-muted/70 mb-6">
-                    {rec.college.city}, {rec.college.state}
-                  </p>
-
-                  {/* Key Metrics block */}
-                  <div className="grid grid-cols-2 gap-4 py-4 border-t border-b border-border/50 mb-6">
-                    <div>
-                      <div className={`data-label text-xl font-mono font-bold ${band.textClass}`}>
-                        {rec.finalScore}
-                        <span className="text-muted text-xs font-normal">/100</span>
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Match Score
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {rec.closingRank.toLocaleString("en-IN")}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Closing Rank
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {rec.annualFee !== null ? formatFee(rec.annualFee) : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Annual Fee
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="data-label text-sm font-mono font-semibold text-ink">
-                        {rec.annualFee !== null ? formatFee(rec.annualFee * 4) : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Est. 4-Yr Tuition
-                      </div>
-                    </div>
-
-                    <div className="col-span-2">
-                      <div className="data-label text-sm font-mono font-semibold text-safe">
-                        {rec.averagePackage !== null ? `₹${rec.averagePackage.toFixed(1)}L` : "—"}
-                      </div>
-                      <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Avg / Median Package
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Score Breakdown */}
-                  <div>
-                    <span className="data-label text-[9px] font-mono font-semibold uppercase tracking-widest text-muted block mb-3">
-                      Score Breakdown
-                    </span>
-                    <div className="flex flex-col gap-1.5">
-                      <ScoreBar
-                        label="Cutoff"
-                        value={rec.scoreBreakdown.cutoffFit}
-                        max={rec.scoreWeights.cutoffFit}
-                      />
-                      <ScoreBar
-                        label="Branch"
-                        value={rec.scoreBreakdown.branchFit}
-                        max={rec.scoreWeights.branchFit}
-                      />
-                      <ScoreBar
-                        label="Budget"
-                        value={rec.scoreBreakdown.budgetFit}
-                        max={rec.scoreWeights.budgetFit}
-                      />
-                      <ScoreBar
-                        label="Location"
-                        value={rec.scoreBreakdown.locationFit}
-                        max={rec.scoreWeights.locationFit}
-                      />
-                      <ScoreBar
-                        label="Placement"
-                        value={rec.scoreBreakdown.placementFit}
-                        max={rec.scoreWeights.placementFit}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Summary/Highlights Panel */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12">
-        <div className="bg-surface border border-border rounded-2xl p-6 sm:p-8">
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-6">
-            HIGHLIGHTS SUMMARY
-          </span>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
-                Highest Match Score
-              </span>
-              <p className="text-base font-semibold text-ink leading-tight">
-                {highestScoreRoute.college.name}
-              </p>
-              <p className="data-label text-[11px] font-mono text-primary mt-1">
-                {highestScoreRoute.programmeName} · Match Score: {highestScoreRoute.finalScore}
-              </p>
-            </div>
-
-            <div>
-              <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
-                Lowest Four-Year Tuition
-              </span>
-              {lowestTuitionRoute ? (
-                <>
-                  <p className="text-base font-semibold text-ink leading-tight">
-                    {lowestTuitionRoute.college.name}
-                  </p>
-                  <p className="data-label text-[11px] font-mono text-safe mt-1">
-                    {lowestTuitionRoute.programmeName} · Est: {formatFee((lowestTuitionRoute.annualFee ?? 0) * 4)}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-muted">Tuition details unavailable.</p>
-              )}
-            </div>
-
-            <div>
-              <span className="data-label text-[9px] font-mono text-muted uppercase tracking-wider block mb-1">
-                Strongest Placement Indicator
-              </span>
-              {highestPlacementRoute ? (
-                <>
-                  <p className="text-base font-semibold text-ink leading-tight">
-                    {highestPlacementRoute.college.name}
-                  </p>
-                  <p className="data-label text-[11px] font-mono text-safe mt-1">
-                    {highestPlacementRoute.programmeName} · Avg: ₹{(highestPlacementRoute.averagePackage ?? 0).toFixed(1)}L
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-muted">Placement details unavailable.</p>
-              )}
-            </div>
-          </div>
-
-          <div className="border-t border-border/50 pt-5 mt-6">
-            <p className="data-label text-[10px] font-mono text-muted/70 leading-relaxed">
-              Based on available historical counselling data and your selected preferences. Historical performance does not guarantee future results. ChoicePilot does not claim any route is objectively superior.
-            </p>
-          </div>
-        </div>
-      </div>
-    </main>
+    <CompareMatrix
+      eyebrowNote={`${columns.length} ROUTES / FROM PREDICTOR · RANK ${rankNum.toLocaleString("en-IN")}`}
+      subNote="Match scores reflect your chosen priority weighting and stay separate from admission bands."
+      addHref={backUrl}
+      columns={columns}
+      poolNotice={describeCutoffPoolNotice(quotaVal, seatPoolVal)}
+    />
   );
 }

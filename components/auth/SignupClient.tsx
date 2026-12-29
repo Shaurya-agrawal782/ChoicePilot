@@ -10,7 +10,7 @@ import AuthCardShell, {
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 import OtpVerificationStep from "@/components/auth/OtpVerificationStep";
 
-/** Interactive registration form supporting email signup, OTP verification, and optional Google OAuth. */
+/** Field Guide signup client form supporting email registration, Show password, OTP verification, and Google OAuth. */
 export default function SignupClient({
   googleEnabled,
   initialError = null,
@@ -24,6 +24,7 @@ export default function SignupClient({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
 
@@ -76,7 +77,11 @@ export default function SignupClient({
         setError(data.error ?? "Registration failed. Please try again.");
       } else if (data.requiresVerification) {
         setOtpNotice(data.emailSent ? (data.message ?? null) : null);
-        setOtpError(data.emailSent ? null : (data.message ?? "Could not send code. Please click Resend Code."));
+        setOtpError(
+          data.emailSent
+            ? null
+            : (data.message ?? "Could not send code. Please click Resend Code.")
+        );
         setOtpCooldown(data.emailSent ? 60 : 0);
         setOtpEmail(normalizedEmail);
       } else {
@@ -89,19 +94,26 @@ export default function SignupClient({
     }
   }
 
+  const footer = (
+    <div className="flex flex-col items-start gap-2">
+      <span>Already have an account?</span>
+      <Link
+        href="/login"
+        className="inline-flex items-center justify-center px-3.5 py-2 rounded-[9px] border border-border bg-surface hover:bg-tint text-primary text-[12px] font-semibold transition-colors"
+      >
+        Log in instead
+      </Link>
+    </div>
+  );
+
   if (otpEmail) {
     return (
       <AuthCardShell
         title="Verify your email"
+        pageTitle="Make a plan of your own."
+        pageSubtitle="Enter the 6-digit code sent to your inbox to activate your account."
         error={null}
-        footer={
-          <>
-            Already verified?{" "}
-            <Link href="/login" className="text-primary hover:underline">
-              Sign in
-            </Link>
-          </>
-        }
+        footer={footer}
       >
         <OtpVerificationStep
           email={otpEmail}
@@ -122,15 +134,10 @@ export default function SignupClient({
   return (
     <AuthCardShell
       title="Create your account"
+      pageTitle="Make a plan of your own."
+      pageSubtitle="Save your shortlist privately and return to it when you're ready."
       error={error}
-      footer={
-        <>
-          Already have an account?{" "}
-          <Link href="/login" className="text-primary hover:underline">
-            Sign in
-          </Link>
-        </>
-      }
+      footer={footer}
     >
       {googleEnabled && (
         <GoogleSignInButton callbackUrl={callbackUrl} disabled={loading} />
@@ -140,12 +147,12 @@ export default function SignupClient({
         <div className="flex flex-col gap-4">
           <div>
             <label htmlFor="signup-name" className={AUTH_LABEL_CLS}>
-              Full Name
+              Full name
             </label>
             <input
               id="signup-name"
               type="text"
-              placeholder="e.g. John Doe"
+              placeholder="Enter your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className={AUTH_INPUT_CLS}
@@ -155,12 +162,12 @@ export default function SignupClient({
 
           <div>
             <label htmlFor="signup-email" className={AUTH_LABEL_CLS}>
-              Email Address
+              Email address
             </label>
             <input
               id="signup-email"
               type="email"
-              placeholder="e.g. you@example.com"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={AUTH_INPUT_CLS}
@@ -170,25 +177,35 @@ export default function SignupClient({
 
           <div>
             <label htmlFor="signup-password" className={AUTH_LABEL_CLS}>
-              Password (min 8 chars)
+              Password
             </label>
             <input
               id="signup-password"
-              type="password"
-              placeholder="••••••••"
+              type={showPassword ? "text" : "password"}
+              placeholder="Create a password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={AUTH_INPUT_CLS}
               required
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="mt-2 text-[11px] font-semibold text-primary hover:underline"
+            >
+              {showPassword ? "Hide password" : "Show password"}
+            </button>
+            <p className="text-[11px] text-muted mt-1">
+              Use a unique password you don&apos;t reuse elsewhere (min 8 chars).
+            </p>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 w-full inline-flex items-center justify-center px-6 py-3 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/90 rounded-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="mt-1 w-full inline-flex items-center justify-center px-5 py-2.5 rounded-[9px] bg-primary hover:bg-primary-hover text-surface text-[13px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {loading ? "Creating account…" : "Sign Up"}
+            {loading ? "Creating account…" : "Create account →"}
           </button>
         </div>
       </form>

@@ -65,6 +65,7 @@ export interface ProgramWithCutoffs {
   annualFee: number | null;
   averagePackage: number | null;
   highestPackage: number | null;
+  placementYear?: string | null;
   college: {
     id: string;
     name: string;

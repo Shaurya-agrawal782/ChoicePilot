@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Inter, IBM_Plex_Mono } from "next/font/google";
+import { Manrope, Inter, IBM_Plex_Mono } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import "./globals.css";
 
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-instrument-serif",
+const manrope = Manrope({
+  variable: "--font-manrope",
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["500", "600", "700", "800"],
 });
 
 const inter = Inter({
@@ -21,8 +21,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ChoicePilot — The Decision Atlas",
-  description: "Explainable engineering counselling planning for Madhya Pradesh students.",
+  title: "ChoicePilot — MP B.Tech Counselling Field Guide",
+  description:
+    "Find MP engineering colleges by JEE Main rank, branch, and budget using official DTE MP cutoffs.",
 };
 
 export default function RootLayout({
@@ -33,9 +34,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${inter.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${manrope.variable} ${inter.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col bg-paper text-ink">
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>

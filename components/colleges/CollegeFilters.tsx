@@ -33,9 +33,9 @@ export default function CollegeFilters({
     onChange({ ...filters, [key]: val });
 
   const inputClass =
-    "w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-ink placeholder:text-muted/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-colors";
+    "w-full bg-surface border border-border rounded-[9px] px-3 py-2 text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-colors";
   const labelClass =
-    "data-label text-[10px] font-mono font-semibold text-muted uppercase tracking-wider block mb-1.5";
+    "block text-[11px] font-semibold text-ink mb-1.5";
 
   return (
     <form
@@ -43,116 +43,118 @@ export default function CollegeFilters({
         e.preventDefault();
         onApply();
       }}
-      className="bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-sm"
+      className="bg-surface border border-border rounded-[16px] p-5 lg:sticky lg:top-[84px]"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {/* Search */}
-        <div className="xl:col-span-2">
+      <h2 className="display-heading text-[20px] leading-tight tracking-[-0.02em] text-ink mb-4">
+        Find a college
+      </h2>
+
+      <div className="flex flex-col gap-3.5">
+        <div>
           <label htmlFor="filter-search" className={labelClass}>
             Search
           </label>
           <input
             id="filter-search"
             type="text"
-            placeholder="College name or city…"
+            placeholder="College or city"
             value={filters.search}
             onChange={(e) => set("search", e.target.value)}
             className={inputClass}
           />
         </div>
 
-        {/* City */}
-        <div>
-          <label htmlFor="filter-city" className={labelClass}>
-            City
-          </label>
-          <select
-            id="filter-city"
-            value={filters.city}
-            onChange={(e) => set("city", e.target.value)}
-            className={inputClass}
+        <div className="grid grid-cols-2 lg:grid-cols-1 gap-3.5">
+          <div>
+            <label htmlFor="filter-city" className={labelClass}>
+              City
+            </label>
+            <select
+              id="filter-city"
+              value={filters.city}
+              onChange={(e) => set("city", e.target.value)}
+              className={inputClass}
+            >
+              <option value="">All cities</option>
+              {availableCities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="filter-type" className={labelClass}>
+              College type
+            </label>
+            <select
+              id="filter-type"
+              value={filters.type}
+              onChange={(e) => set("type", e.target.value)}
+              className={inputClass}
+            >
+              <option value="">All types</option>
+              {TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-1 gap-3.5">
+          <div>
+            <label htmlFor="filter-branch" className={labelClass}>
+              Branch
+            </label>
+            <select
+              id="filter-branch"
+              value={filters.branch}
+              onChange={(e) => set("branch", e.target.value)}
+              className={inputClass}
+            >
+              <option value="">All branches</option>
+              {BRANCHES.map((b) => (
+                <option key={b.value} value={b.value}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="filter-max-fee" className={labelClass}>
+              Max annual fee
+            </label>
+            <input
+              id="filter-max-fee"
+              type="number"
+              min="1"
+              placeholder="No limit"
+              value={filters.maxFee}
+              onChange={(e) => set("maxFee", e.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2.5 pt-2">
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-[9px] bg-primary hover:bg-primary-hover text-surface text-[12px] font-semibold transition-colors whitespace-nowrap"
           >
-            <option value="">All Cities</option>
-            {availableCities.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Type */}
-        <div>
-          <label htmlFor="filter-type" className={labelClass}>
-            Type
-          </label>
-          <select
-            id="filter-type"
-            value={filters.type}
-            onChange={(e) => set("type", e.target.value)}
-            className={inputClass}
+            Apply Filters
+          </button>
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-[9px] border border-border bg-surface hover:bg-paper text-ink text-[12px] font-semibold transition-colors whitespace-nowrap"
           >
-            <option value="">All Types</option>
-            {TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+            Reset
+          </button>
         </div>
-
-        {/* Branch */}
-        <div>
-          <label htmlFor="filter-branch" className={labelClass}>
-            Branch
-          </label>
-          <select
-            id="filter-branch"
-            value={filters.branch}
-            onChange={(e) => set("branch", e.target.value)}
-            className={inputClass}
-          >
-            <option value="">All Branches</option>
-            {BRANCHES.map((b) => (
-              <option key={b.value} value={b.value}>
-                {b.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Max Fee */}
-        <div>
-          <label htmlFor="filter-max-fee" className={labelClass}>
-            Max Annual Fee (₹)
-          </label>
-          <input
-            id="filter-max-fee"
-            type="number"
-            placeholder="e.g. 100000"
-            value={filters.maxFee}
-            onChange={(e) => set("maxFee", e.target.value)}
-            min={0}
-            className={inputClass}
-          />
-        </div>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="flex items-center gap-3 mt-5 pt-4 border-t border-border/50">
-        <button
-          type="submit"
-          className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/90 rounded-full transition-colors"
-        >
-          Apply Filters
-        </button>
-        <button
-          type="button"
-          onClick={onClear}
-          className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-muted border border-border hover:border-primary/40 hover:text-ink rounded-full transition-colors"
-        >
-          Clear
-        </button>
       </div>
     </form>
   );

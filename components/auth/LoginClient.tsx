@@ -11,7 +11,7 @@ import AuthCardShell, {
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 import OtpVerificationStep from "@/components/auth/OtpVerificationStep";
 
-/** Interactive client form for email/password, OTP email verification, and optional Google OAuth login. */
+/** Field Guide login client form supporting credentials, Show password, OTP verification, and Google OAuth. */
 export default function LoginClient({
   googleEnabled,
   emailOtpEnabled = false,
@@ -28,6 +28,7 @@ export default function LoginClient({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState<string | null>(initialNotice);
   const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
@@ -50,7 +51,6 @@ export default function LoginClient({
       });
       const data = (await otpRes.json()) as {
         error?: string;
-        message?: string;
         retryAfterSeconds?: number;
       };
 
@@ -147,14 +147,19 @@ export default function LoginClient({
     return (
       <AuthCardShell
         title="Verify your email"
+        pageTitle="Pick up where you left off."
+        pageSubtitle="Enter the 6-digit code sent to your inbox to finish logging in."
         error={null}
         footer={
-          <>
-            Need another account?{" "}
-            <Link href="/signup" className="text-primary hover:underline">
-              Sign up
+          <div className="flex flex-col items-start gap-2">
+            <span>New to ChoicePilot?</span>
+            <Link
+              href="/signup"
+              className="inline-flex items-center justify-center px-3.5 py-2 rounded-[9px] border border-border bg-surface hover:bg-tint text-primary text-[12px] font-semibold transition-colors"
+            >
+              Create an account
             </Link>
-          </>
+          </div>
         }
       >
         <OtpVerificationStep
@@ -167,7 +172,7 @@ export default function LoginClient({
             setOtpEmail(null);
             setError(null);
           }}
-          backLabel="← Back to sign in"
+          backLabel="← Back to log in"
         />
       </AuthCardShell>
     );
@@ -175,16 +180,21 @@ export default function LoginClient({
 
   return (
     <AuthCardShell
-      title="Sign in to your account"
+      title="Log in"
+      pageTitle="Pick up where you left off."
+      pageSubtitle="Log in to keep working on your private counselling plan."
       notice={notice}
       error={error}
       footer={
-        <>
-          Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-primary hover:underline">
-            Sign up
+        <div className="flex flex-col items-start gap-2">
+          <span>New to ChoicePilot?</span>
+          <Link
+            href="/signup"
+            className="inline-flex items-center justify-center px-3.5 py-2 rounded-[9px] border border-border bg-surface hover:bg-tint text-primary text-[12px] font-semibold transition-colors"
+          >
+            Create an account
           </Link>
-        </>
+        </div>
       }
     >
       {googleEnabled && (
@@ -195,12 +205,12 @@ export default function LoginClient({
         <div className="flex flex-col gap-4">
           <div>
             <label htmlFor="login-email" className={AUTH_LABEL_CLS}>
-              Email Address
+              Email address
             </label>
             <input
               id="login-email"
               type="email"
-              placeholder="e.g. you@example.com"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={AUTH_INPUT_CLS}
@@ -209,39 +219,44 @@ export default function LoginClient({
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <label
-                htmlFor="login-password"
-                className="data-label text-[10px] font-mono font-semibold uppercase tracking-wider text-muted"
-              >
-                Password
-              </label>
-              {emailOtpEnabled && (
-                <Link
-                  href="/forgot-password"
-                  className="data-label text-[10px] font-mono font-semibold text-primary hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              )}
-            </div>
+            <label htmlFor="login-password" className={AUTH_LABEL_CLS}>
+              Password
+            </label>
             <input
               id="login-password"
-              type="password"
-              placeholder="••••••••"
+              type={showPassword ? "text" : "password"}
+              placeholder="Enter your password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={AUTH_INPUT_CLS}
               required
             />
+            <div className="flex flex-col items-start gap-2.5 mt-2">
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="text-[11px] font-semibold text-primary hover:underline"
+              >
+                {showPassword ? "Hide password" : "Show password"}
+              </button>
+
+              {emailOtpEnabled && (
+                <Link
+                  href="/forgot-password"
+                  className="inline-flex items-center justify-center px-3 py-1.5 rounded-[8px] border border-border bg-surface hover:bg-tint text-[11px] font-semibold text-primary transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              )}
+            </div>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 w-full inline-flex items-center justify-center px-6 py-3 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/90 rounded-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="mt-1 w-full inline-flex items-center justify-center px-5 py-2.5 rounded-[9px] bg-primary hover:bg-primary-hover text-surface text-[13px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {loading ? "Signing in…" : "Sign In"}
+            {loading ? "Logging in…" : "Log in →"}
           </button>
         </div>
       </form>

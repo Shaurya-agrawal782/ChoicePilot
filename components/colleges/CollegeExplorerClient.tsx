@@ -78,7 +78,7 @@ async function fetchColleges(
   if (filters.branch) params.set("branch", filters.branch);
   if (filters.maxFee.trim()) params.set("maxFee", filters.maxFee.trim());
   params.set("page", String(page));
-  params.set("limit", "10");
+  params.set("limit", "6");
 
   const res = await fetch(`/api/colleges?${params.toString()}`, { signal });
   if (!res.ok) throw new Error("Failed to fetch colleges");
@@ -163,17 +163,8 @@ function CollegeExplorerInner({
   };
 
   return (
-    <>
-      {/* Data Notice Banner */}
-      {data?.dataNotice && (
-        <div className="bg-border/30 border border-border rounded-lg px-4 py-2.5 mb-8">
-          <p className="data-label text-[10px] sm:text-xs font-mono text-muted tracking-wide">
-            ⚠ {data.dataNotice}
-          </p>
-        </div>
-      )}
-
-      {/* Filters */}
+    <div className="grid grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)] gap-6 lg:gap-7 items-start">
+      {/* Left Sidebar Filters */}
       <CollegeFilters
         filters={pendingFilters}
         availableCities={availableCities}
@@ -182,79 +173,88 @@ function CollegeExplorerInner({
         onClear={handleClear}
       />
 
-      {/* Result count */}
-      {data && !loading && (
-        <div className="flex items-center justify-between mb-5 mt-8">
-          <span className="data-label text-[10px] sm:text-xs font-mono text-muted uppercase tracking-wider">
-            {data.pagination.total === 0
-              ? "No results"
-              : `${data.pagination.total} college${data.pagination.total !== 1 ? "s" : ""} found`}
+      {/* Right Results Column */}
+      <div className="min-w-0">
+        {/* Top Meta Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span className="data-label text-[10px] font-mono font-medium text-muted uppercase tracking-[0.06em]">
+            {loading
+              ? "LOADING COLLEGES…"
+              : data
+                ? data.pagination.total === 0
+                  ? "NO RESULTS"
+                  : `${data.pagination.total} COLLEGE${data.pagination.total !== 1 ? "S" : ""}`
+                : "COLLEGE DIRECTORY"}
           </span>
-          {data.pagination.totalPages > 0 && (
-            <span className="data-label text-[10px] font-mono text-muted">
-              Page {data.pagination.page} of {data.pagination.totalPages}
+          <span className="data-label text-[9px] font-mono font-medium uppercase tracking-[0.06em] px-2.5 py-1 rounded-[6px] bg-tint text-muted">
+            SORT: NAME
+          </span>
+        </div>
+
+        <p className="text-[12px] text-muted mb-5">
+          {data?.dataNotice
+            ? data.dataNotice
+            : "Showing available programmes with verified fee and placement figures."}
+        </p>
+
+        {/* Loading */}
+        {loading && (
+          <div className="flex flex-col items-center justify-center min-h-[420px] py-20 gap-3 bg-surface border border-border rounded-[16px]">
+            <div className="w-6 h-6 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+            <span className="data-label text-xs font-mono text-muted">
+              Loading colleges…
             </span>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* Loading */}
-      {loading && (
-        <div className="flex flex-col items-center justify-center min-h-[540px] py-24 gap-3">
-          <div className="w-6 h-6 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-          <span className="data-label text-xs font-mono text-muted">
-            Loading colleges…
-          </span>
-        </div>
-      )}
+        {/* Error */}
+        {error && !loading && (
+          <div className="bg-target-bg/50 border border-[#E6C29B] rounded-[16px] px-5 py-6 text-center">
+            <p className="text-sm text-target font-medium">{error}</p>
+            <button
+              type="button"
+              onClick={() => setRetryCount((c) => c + 1)}
+              className="mt-3 data-label text-xs font-mono text-ink underline underline-offset-2"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
-      {/* Error */}
-      {error && !loading && (
-        <div className="bg-warning/5 border border-warning/20 rounded-xl px-5 py-6 text-center mt-8">
-          <p className="text-sm text-warning font-medium">{error}</p>
-          <button
-            type="button"
-            onClick={() => setRetryCount((c) => c + 1)}
-            className="mt-3 data-label text-xs font-mono text-muted underline underline-offset-2"
-          >
-            Retry
-          </button>
-        </div>
-      )}
+        {/* No results */}
+        {!loading && !error && data?.colleges.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-20 gap-3 text-center bg-surface border border-border rounded-[16px]">
+            <p className="text-sm font-medium text-ink">
+              No colleges match your filters.
+            </p>
+            <button
+              type="button"
+              onClick={handleClear}
+              className="data-label text-xs font-mono text-primary underline underline-offset-2"
+            >
+              Clear filters and show all
+            </button>
+          </div>
+        )}
 
-      {/* No results */}
-      {!loading && !error && data?.colleges.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
-          <p className="text-sm font-medium text-ink">
-            No colleges match your filters.
-          </p>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="data-label text-xs font-mono text-primary underline underline-offset-2"
-          >
-            Clear filters and show all
-          </button>
-        </div>
-      )}
+        {/* 2-Column College Cards Grid */}
+        {!loading && !error && data && data.colleges.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {data.colleges.map((college) => (
+              <CollegeCard key={college.id} college={college} />
+            ))}
+          </div>
+        )}
 
-      {/* College Cards */}
-      {!loading && !error && data && data.colleges.length > 0 && (
-        <div className="flex flex-col gap-4">
-          {data.colleges.map((college) => (
-            <CollegeCard key={college.id} college={college} />
-          ))}
-        </div>
-      )}
-
-      {/* Pagination */}
-      {!loading && data && data.pagination.totalPages > 1 && (
-        <CollegePagination
-          pagination={data.pagination}
-          onPageChange={handlePageChange}
-        />
-      )}
-    </>
+        {/* Pagination */}
+        {!loading && data && data.pagination.totalPages > 1 && (
+          <CollegePagination
+            pagination={data.pagination}
+            onPageChange={handlePageChange}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 

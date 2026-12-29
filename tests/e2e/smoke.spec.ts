@@ -30,10 +30,10 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   // 1. Landing -> Explorer
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /One rank\./i })
+    page.getByRole("heading", { name: /From JEE rank/i })
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Explore Colleges" }).last().click();
+  await page.getByRole("link", { name: "Colleges", exact: true }).click();
   await expect(page).toHaveURL(/\/colleges$/);
 
   // 2. Explorer URL-synced filter -> detail -> Browser Back restores filters
@@ -64,7 +64,7 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await page.locator("#pred-submit >> visible=true").click();
 
   await expect(
-    page.getByText(/Based on MP-domicile, Open-pool cutoffs only/i)
+    page.getByText(/MP Domicile · Open|MP-domicile, Open-pool/i).first()
   ).toBeVisible();
 
   const compareButtons = page.getByRole("button", { name: "Add to Compare" });
@@ -77,7 +77,7 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await page.getByRole("link", { name: "Compare Selected Routes" }).click();
   await expect(page).toHaveURL(/\/compare\?/);
   await expect(
-    page.getByRole("heading", { name: "Compare your strongest options." })
+    page.getByRole("heading", { name: "Compare the trade-offs." })
   ).toBeVisible({ timeout: 10_000 });
 
   // 4. Sign up -> Login -> Empty Dashboard
@@ -85,12 +85,12 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await page.locator("#signup-name").fill("E2E Student");
   await page.locator("#signup-email").fill(uniqueEmail);
   await page.locator("#signup-password").fill(password);
-  await page.getByRole("button", { name: "Sign Up" }).click();
+  await page.getByRole("button", { name: /Create account/i }).click();
 
   await expect(page).toHaveURL(/\/login$/);
   await page.locator("#login-email").fill(uniqueEmail);
   await page.locator("#login-password").fill(password);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.getByRole("button", { name: /Log in/i }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText(/No routes saved yet\./i)).toBeVisible();
@@ -183,5 +183,5 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await page.getByRole("link", { name: /Compare Selected \(2\)/i }).click();
 
   await expect(page).toHaveURL(/\/compare\?.*source=dashboard/);
-  await expect(page.getByText("SHORTLIST COMPARISON")).toBeVisible();
+  await expect(page.getByText(/SHORTLIST COMPARISON/i)).toBeVisible();
 });

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 
-/** Renders a one-click Google OAuth action and an editorial divider for email forms. */
+/** Renders a one-click Google OAuth action and divider matching Field Guide auth screens. */
 export default function GoogleSignInButton({
   callbackUrl = "/dashboard",
   disabled = false,
@@ -23,16 +23,16 @@ export default function GoogleSignInButton({
   }
 
   return (
-    <div className="mb-5">
+    <div className="mb-4">
       <button
         type="button"
         onClick={handleGoogleSignIn}
         disabled={disabled || redirecting}
-        className="w-full inline-flex items-center justify-center gap-3 px-5 py-2.5 text-sm font-medium text-ink bg-surface hover:bg-paper border border-border rounded-xl transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+        className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-[13px] font-semibold text-ink bg-surface hover:bg-paper border border-border rounded-[9px] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
       >
         <svg
-          width="18"
-          height="18"
+          width="17"
+          height="17"
           viewBox="0 0 24 24"
           aria-hidden="true"
           className="shrink-0"
@@ -59,12 +59,12 @@ export default function GoogleSignInButton({
         </span>
       </button>
 
-      <div className="relative flex items-center gap-3 my-5">
-        <div className="flex-1 h-px bg-border/70" />
-        <span className="data-label text-[10px] font-mono uppercase tracking-widest text-muted">
+      <div className="relative flex items-center gap-3 my-4">
+        <div className="flex-1 h-px bg-border" />
+        <span className="data-label text-[9px] font-mono uppercase tracking-[0.08em] text-muted">
           or use email
         </span>
-        <div className="flex-1 h-px bg-border/70" />
+        <div className="flex-1 h-px bg-border" />
       </div>
     </div>
   );

@@ -32,9 +32,15 @@ function getSavedProgramIds(userId: string): Promise<Set<string>> {
 export default function SaveRouteButton({
   programId,
   initialSaved,
+  labelAdd = "Save Route",
+  labelSaved = "Saved",
+  variant = "outline",
 }: {
   programId: string;
   initialSaved?: boolean;
+  labelAdd?: string;
+  labelSaved?: string;
+  variant?: "outline" | "primary";
 }) {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -95,6 +101,13 @@ export default function SaveRouteButton({
     }
   };
 
+  const savedState = Boolean(session?.user && isSaved);
+  const btnClass = savedState
+    ? "bg-safe-bg border-[#93C597] text-safe hover:bg-target-bg hover:border-[#E6C29B] hover:text-target"
+    : variant === "primary"
+      ? "bg-primary border-primary text-surface hover:bg-primary-hover"
+      : "bg-surface border-border text-ink hover:bg-tint";
+
   return (
     <button
       type="button"
@@ -102,14 +115,10 @@ export default function SaveRouteButton({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       disabled={loading}
-      aria-pressed={Boolean(session?.user && isSaved)}
-      className={`inline-flex items-center justify-center px-5 py-2 text-xs font-semibold uppercase tracking-wider rounded-full border transition-all ${
-        session?.user && isSaved
-          ? "bg-safe/10 border-safe text-safe hover:bg-warning/10 hover:border-warning hover:text-warning"
-          : "bg-surface border-border text-ink hover:bg-border/10"
-      }`}
+      aria-pressed={savedState}
+      className={`inline-flex items-center justify-center px-4 py-2 text-[12px] font-semibold rounded-[9px] border transition-colors whitespace-nowrap disabled:opacity-60 ${btnClass}`}
     >
-      {session?.user && isSaved ? (hovered ? "Remove" : "Saved") : "Save Route"}
+      {savedState ? (hovered ? "Remove" : labelSaved) : labelAdd}
     </button>
   );
 }

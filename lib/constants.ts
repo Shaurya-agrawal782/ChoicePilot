@@ -10,9 +10,9 @@ export const TYPE_LABELS: Record<string, string> = {
 };
 
 export const TYPE_COLORS: Record<string, string> = {
-  GOVERNMENT: "text-safe bg-safe/8 border-safe/20",
-  PRIVATE: "text-dream bg-dream/8 border-dream/20",
-  AUTONOMOUS: "text-target bg-target/8 border-target/20",
+  GOVERNMENT: "text-safe bg-mint/80 border-transparent",
+  PRIVATE: "text-dream bg-dream-bg border-transparent",
+  AUTONOMOUS: "text-ink bg-tint border-transparent",
 };
 
 export const CATEGORY_LABELS: Record<string, string> = {
@@ -71,7 +71,7 @@ export const SEAT_POOL_OPTIONS: ReadonlyArray<{
   value: SeatPool;
   label: string;
 }> = [
-  { value: "OPEN", label: "Open (Default)" },
+  { value: "OPEN", label: "Open" },
   { value: "FEMALE", label: "Female" },
   { value: "TFW", label: "TFW (Tuition Fee Waiver)" },
 ];
@@ -81,16 +81,16 @@ export const CONFIDENCE_BADGE_MAP: Record<
   { label: string; className: string }
 > = {
   VERIFIED: {
-    label: "Verified",
-    className: "text-safe bg-safe/8 border-safe/20",
+    label: "VERIFIED",
+    className: "text-safe bg-mint border-transparent",
   },
   PARTIALLY_VERIFIED: {
-    label: "Partial",
-    className: "text-target bg-target/8 border-target/20",
+    label: "PARTIALLY VERIFIED",
+    className: "text-target bg-target-bg border-transparent",
   },
   DEMO: {
-    label: "Demo",
-    className: "text-muted bg-border/30 border-border",
+    label: "DEMO",
+    className: "text-muted bg-tint border-transparent",
   },
 };
 
@@ -106,8 +106,8 @@ export const BRANCH_OPTIONS: ReadonlyArray<{ value: BranchCode; label: string }>
 export const PRIORITY_OPTIONS: ReadonlyArray<{ value: Priority; label: string }> = [
   { value: "BALANCED", label: "Balanced" },
   { value: "PLACEMENTS", label: "Placements" },
-  { value: "LOW_FEES", label: "Low Fees" },
-  { value: "BRANCH_FIRST", label: "Branch First" },
+  { value: "LOW_FEES", label: "Low fees" },
+  { value: "BRANCH_FIRST", label: "Branch first" },
 ];
 
 export const BAND_CONFIG: Record<
@@ -117,20 +117,19 @@ export const BAND_CONFIG: Record<
   SAFE: {
     label: "SAFE",
     textClass: "text-safe",
-    bgClass: "bg-safe/8",
-    borderClass: "border-safe/20",
+    bgClass: "bg-safe-bg",
+    borderClass: "border-[#93C597]",
   },
   TARGET: {
     label: "TARGET",
     textClass: "text-target",
-    bgClass: "bg-target/8",
-    borderClass: "border-target/20",
+    bgClass: "bg-target-bg",
+    borderClass: "border-[#E6C29B]",
   },
   DREAM: {
     label: "DREAM",
     textClass: "text-dream",
-    bgClass: "bg-dream/8",
-    borderClass: "border-dream/20",
+    bgClass: "bg-dream-bg",
+    borderClass: "border-dream/25",
   },
 };
-

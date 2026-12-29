@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Category, DomicileQuota, SeatPool } from "@prisma/client";
 import PredictorClient from "@/components/predictor/PredictorClient";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
+import PlanningFooter from "@/components/PlanningFooter";
 import { getAvailableCities } from "@/lib/colleges";
 import {
   BRANCH_OPTIONS,
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Smart Match Predictor — ChoicePilot",
   description:
-    "Get explainable Dream, Target and Safe programme options based on your JEE Main rank, branch preferences, budget and priorities.",
+    "Get explainable Safe, Target and Dream programme options based on your JEE Main rank, branch preferences, budget and priorities.",
 };
 
 const VALID_BRANCH_SET = new Set<string>(BRANCH_OPTIONS.map((b) => b.value));
@@ -84,37 +85,20 @@ export default async function PredictorPage({
       : undefined;
 
   return (
-    <main className="min-h-screen bg-paper text-ink">
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
       <WorkspaceHeader active="predictor" />
-
-      {/* ── Hero ── */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-10 md:pt-16 md:pb-12">
-        <span className="data-label text-[10px] sm:text-xs font-semibold tracking-widest text-primary font-mono uppercase bg-primary/10 py-1 px-3 rounded-full">
-          Smart Match Engine
-        </span>
-        <h1 className="display-heading text-3xl sm:text-4xl lg:text-5xl font-normal leading-tight text-ink mt-4">
-          Build your counselling route.
-        </h1>
-        <p className="text-sm sm:text-base text-muted leading-relaxed mt-3 max-w-xl">
-          Get explainable Dream, Target and Safe options based on your rank and
-          preferences.
-        </p>
-      </div>
-
-      {/* ── Form + Results ── */}
-      <div className="max-w-3xl mx-auto px-6 md:px-12 pb-24">
-        <PredictorClient
-          availableCities={availableCities}
-          initialRank={initialRank}
-          initialBranches={initialBranches}
-          initialCity={params.city}
-          initialMaxFee={initialMaxFee}
-          initialPriority={initialPriority}
-          initialCategory={initialCategory}
-          initialQuota={initialQuota}
-          initialSeatPool={initialSeatPool}
-        />
-      </div>
+      <PredictorClient
+        availableCities={availableCities}
+        initialRank={initialRank}
+        initialBranches={initialBranches}
+        initialCity={params.city}
+        initialMaxFee={initialMaxFee}
+        initialPriority={initialPriority}
+        initialCategory={initialCategory}
+        initialQuota={initialQuota}
+        initialSeatPool={initialSeatPool}
+      />
+      <PlanningFooter />
     </main>
   );
 }

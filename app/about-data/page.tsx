@@ -1,141 +1,184 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
+import PageIntroBand from "@/components/PageIntroBand";
+import PlanningFooter from "@/components/PlanningFooter";
 
 export const metadata: Metadata = {
   title: "Data Methodology — ChoicePilot",
   description:
-    "How ChoicePilot ingests official DTE MP cutoffs, isolates domicile/seat pools, calibrates bands empirically, and scores fit on a normalized 100-point scale.",
+    "How ChoicePilot verifies DTE MP cutoffs, backtests Safe/Target/Dream bands, and keeps missing data honest.",
 };
 
-const confidenceLabels = [
+const BAND_CARDS = [
   {
-    label: "Verified",
-    description:
-      "parsed deterministically from official DTE MP B.Tech allotment PDFs with SHA-256 digest and source URL provenance",
-    className: "border-safe/20 bg-safe/8 text-safe",
+    label: "SAFE",
+    value: "98.4%",
+    range: "≤ 0.80× closing rank",
+    desc: "More headroom in historical rounds.",
+    bg: "bg-mint",
+    labelColor: "text-safe",
   },
   {
-    label: "Partially Verified",
-    description: "reviewed historical record missing complete source checksums",
-    className: "border-dream/20 bg-dream/8 text-dream",
+    label: "TARGET",
+    value: "87.9%",
+    range: "> 0.80× to 1.00×",
+    desc: "Competitive against historical cutoffs.",
+    bg: "bg-target-bg",
+    labelColor: "text-target",
   },
   {
-    label: "Demo",
-    description: "local development/testing placeholder outside official counselling data",
-    className: "border-target/20 bg-target/8 text-target",
+    label: "DREAM",
+    value: "38.1%",
+    range: "> 1.00× to 1.25×",
+    desc: "More ambitious against historical cutoffs.",
+    bg: "bg-dream-bg",
+    labelColor: "text-dream",
   },
-];
+] as const;
+
+const CONFIDENCE_ROWS = [
+  {
+    label: "VERIFIED",
+    pillClass: "bg-mint text-safe",
+    desc: "This record is backed by an official source that can be checked.",
+  },
+  {
+    label: "PARTIALLY VERIFIED",
+    pillClass: "bg-target-bg text-target",
+    desc: "Some information is supported, but evidence is incomplete. Check the original record.",
+  },
+  {
+    label: "DEMO",
+    pillClass: "bg-tint text-muted",
+    desc: "Illustrative only. Do not use this record to make counselling decisions.",
+  },
+] as const;
+
+const PRINCIPLES = [
+  {
+    title: "Never mix seat pools",
+    desc: "MP Domicile, All India, Open, Female and TFW records remain distinct. Your profile gets evaluated only against the selected category, quota and seat pool.",
+  },
+  {
+    title: "Unavailable means unavailable",
+    desc: "We do not guess a fee or salary when trustworthy disclosure is missing (73/77 official fee schedules, 52/77 placement disclosures). Annual tuition is not total cost of attendance.",
+  },
+  {
+    title: "Check the original source",
+    desc: "Use DTE MP round PDFs for cutoffs (1,835 verified rows across 2024–2025 R1/R2), AFRC MP or institute circulars for tuition, and T&P or NIRF 2026 for placement figures.",
+  },
+] as const;
 
 export default function AboutDataPage() {
   return (
-    <main className="min-h-screen bg-paper text-ink pb-24">
-      <WorkspaceHeader backHref="/" backLabel="← Back to Home" active="about-data" />
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
+      <WorkspaceHeader active="about-data" />
+      <PageIntroBand
+        eyebrow="TRUST / DATA METHODOLOGY"
+        title="Know what the data can tell you."
+        subtitle="Historical evidence, clear limits and a source for every verified figure."
+      />
 
-      <div className="max-w-5xl mx-auto px-6 md:px-12 pt-16 md:pt-20">
-        <span className="data-label text-[10px] sm:text-xs font-semibold tracking-widest text-muted font-mono uppercase">
-          DATA METHODOLOGY
-        </span>
-        <h1 className="display-heading text-4xl sm:text-5xl lg:text-6xl font-normal leading-tight text-ink mt-3 max-w-3xl">
-          Transparent guidance, empirically calibrated.
-        </h1>
-        <p className="text-sm sm:text-base text-muted leading-relaxed mt-5 max-w-2xl">
-          ChoicePilot separates historical eligibility signals from personal preference fit, isolates counselling pools strictly, and validates band thresholds against real 2024 → 2025 admission outcomes.
-        </p>
-      </div>
-
-      <div className="max-w-5xl mx-auto px-6 md:px-12 mt-12 md:mt-16 space-y-12">
-        <section className="border-t border-border pt-8">
-          <h2 className="display-heading text-2xl sm:text-3xl font-normal text-ink">
-            Verified Dataset Provenance
-          </h2>
-          <div className="mt-4 space-y-3 text-sm sm:text-base text-muted leading-relaxed">
-            <p>
-              Core cutoff records span <strong>15 Madhya Pradesh B.Tech colleges</strong> across{" "}
-              <strong>77 canonical programmes</strong> and <strong>1,835 verified cutoffs</strong>{" "}
-              from official <strong>DTE MP 2024 &amp; 2025 Round 1 and Round 2</strong> JEE Main Common Merit Rank (CRL) allotment PDFs.
-            </p>
-            <p>
-              Every row retains its official source URL, SHA-256 PDF checksum, category (General, OBC, SC, ST, EWS), quota (MP Domicile, All India), and seat pool (Open, Female, TFW). Predictor, Compare, and Saved Routes strictly isolate{" "}
-              <code className="font-mono text-xs bg-surface px-1.5 py-0.5 rounded border border-border">MP_DOMICILE · OPEN</code>{" "}
-              cutoffs so special pools never skew general chance bands.
-            </p>
-            <p>
-              Institutional fee and placement coverage is audited separately from official fee circulars, Madhya Pradesh Admission &amp; Fee Regulatory Committee (AFRC) orders, institutional T&amp;P summaries, and NIRF&apos;2026 Engineering disclosures (<strong>73/77 programmes</strong> with verified annual fees; <strong>52/77 programmes</strong> with verified average, median, or highest CTC). Where an institution has not published a verifiable figure, fields stay explicitly null rather than estimated.
-            </p>
-          </div>
-        </section>
-
-        <section className="border-t border-border pt-8">
-          <h2 className="display-heading text-2xl sm:text-3xl font-normal text-ink">
-            How Recommendations &amp; Backtesting Work
-          </h2>
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="border border-safe/20 bg-safe/8 rounded-xl p-4">
-              <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-safe uppercase">
-                Safe (≤ 0.80× Closing Rank)
-              </span>
-              <p className="text-sm text-muted leading-relaxed mt-2">
-                Empirically calibrated with a 20% safety buffer against YoY closing shifts: admitted{" "}
-                <strong>98.4%</strong> of the time across 515 cross-year 2024→2025 pairs (false optimism 1.6%).
-              </p>
-            </div>
-            <div className="border border-target/20 bg-target/8 rounded-xl p-4">
-              <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-target uppercase">
-                Target (0.80× – 1.00×)
-              </span>
-              <p className="text-sm text-muted leading-relaxed mt-2">
-                Competitive band close to the prior closing rank: admitted{" "}
-                <strong>87.9%</strong> of the time across 2024→2025 cross-year checks.
-              </p>
-            </div>
-            <div className="border border-dream/20 bg-dream/8 rounded-xl p-4">
-              <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-dream uppercase">
-                Dream (1.00× – 1.25×)
-              </span>
-              <p className="text-sm text-muted leading-relaxed mt-2">
-                Reach options within 25% above closing rank: admitted{" "}
-                <strong>38.1%</strong> of the time when cutoffs relax in subsequent years/rounds.
-              </p>
-            </div>
-          </div>
-          <p className="text-sm sm:text-base text-muted leading-relaxed mt-5">
-            Match score is normalized to a strict <strong>100-point preference scale</strong> combining cutoff fit, branch priority, budget fit, city preference, and placement disclosure signal. Source confidence is rendered transparently as a verification label and never inflates numeric match scores.
+      <div className="flex-1 w-full max-w-[1280px] mx-auto px-5 md:px-10 py-8 md:py-10 flex flex-col gap-5">
+        {/* Empirical Backtest Dark Card */}
+        <section className="bg-forest text-surface rounded-[20px] p-6 sm:p-8">
+          <p className="data-label text-[10px] font-mono font-medium uppercase tracking-[0.08em] text-mint">
+            2024 → 2025 / EMPIRICAL BACKTEST
           </p>
-          <p className="mt-5 border-l-2 border-primary/40 pl-4 text-sm font-medium text-ink leading-relaxed">
-            ChoicePilot uses deterministic explainable scoring and reproducible historical backtesting, not AI-generated admission guarantees.
-          </p>
-        </section>
-
-        <section className="border-t border-border pt-8">
-          <h2 className="display-heading text-2xl sm:text-3xl font-normal text-ink">
-            Source Confidence Labels
+          <h2 className="display-heading text-[28px] sm:text-[34px] leading-tight tracking-[-0.03em] text-surface mt-2">
+            How the admission bands performed
           </h2>
-          <div className="mt-4 flex flex-col gap-3">
-            {confidenceLabels.map((item) => (
+          <p className="text-[13px] sm:text-[14px] text-[#D7ECD8] mt-1.5">
+            515 cross-year pairs and 4,635 probes. Compare your rank to the historical closing rank for the same pool.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+            {BAND_CARDS.map((card) => (
               <div
-                key={item.label}
-                className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 border border-border rounded-xl bg-surface p-4"
+                key={card.label}
+                className={`${card.bg} text-ink rounded-[14px] p-5`}
               >
-                <span className={`data-label w-fit rounded-full border px-3 py-1 text-[10px] font-mono font-semibold tracking-widest uppercase ${item.className}`}>
-                  {item.label}
-                </span>
-                <span className="text-sm text-muted leading-relaxed">
-                  {item.description}
-                </span>
+                <p
+                  className={`data-label text-[10px] font-mono font-medium uppercase tracking-[0.08em] ${card.labelColor}`}
+                >
+                  {card.label}
+                </p>
+                <p className="data-label text-[38px] sm:text-[44px] font-mono font-medium text-ink leading-none mt-2.5 tabular-nums">
+                  {card.value}
+                </p>
+                <p className="text-[12px] font-semibold text-ink mt-3">
+                  {card.range}
+                </p>
+                <p className="text-[12px] text-muted mt-1">{card.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="border-t border-border pt-8">
-          <h2 className="display-heading text-2xl sm:text-3xl font-normal text-ink">
-            Responsible Use
-          </h2>
-          <p className="text-sm sm:text-base text-muted leading-relaxed mt-4">
-            Students should verify current-year DTE MP official counselling circulars, fee schedules, and seat matrices before locking their ordered preference list.
+        {/* Source Confidence Card */}
+        <section className="bg-surface border border-border rounded-[16px] p-6 sm:p-7">
+          <p className="data-label text-[10px] font-mono font-medium uppercase tracking-[0.06em] text-primary">
+            SOURCE CONFIDENCE
           </p>
+          <h2 className="display-heading text-[24px] sm:text-[26px] tracking-[-0.02em] text-ink mt-1 mb-4">
+            What verification labels mean
+          </h2>
+
+          <div className="border-t border-border">
+            {CONFIDENCE_ROWS.map((row) => (
+              <div
+                key={row.label}
+                className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 py-3.5 border-b border-border/80 last:border-b-0"
+              >
+                <span
+                  className={`self-start inline-flex items-center px-2.5 py-0.5 rounded-[6px] data-label text-[9px] font-mono font-medium uppercase tracking-[0.06em] shrink-0 ${row.pillClass}`}
+                >
+                  {row.label}
+                </span>
+                <p className="text-[13px] text-muted">{row.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 3 Principles Row */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {PRINCIPLES.map((item) => (
+            <div
+              key={item.title}
+              className="bg-surface border border-border rounded-[16px] p-5 sm:p-6"
+            >
+              <h3 className="display-heading text-[19px] tracking-[-0.02em] text-ink">
+                {item.title}
+              </h3>
+              <p className="text-[13px] text-muted leading-relaxed mt-2">
+                {item.desc}
+              </p>
+            </div>
+          ))}
+        </section>
+
+        {/* Planning Disclaimer */}
+        <section className="bg-tint border border-border rounded-[16px] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="data-label text-[10px] font-mono font-medium uppercase tracking-[0.06em] text-primary">
+              PLANNING GUIDANCE ONLY
+            </p>
+            <p className="text-[13px] text-muted mt-1 leading-relaxed">
+              Backtest hit rates are historical outcomes, not personal admission probabilities. Verify current official notices before choice locking.
+            </p>
+          </div>
+          <Link
+            href="/predictor"
+            className="shrink-0 self-start sm:self-center inline-flex items-center justify-center px-4 py-2 rounded-[9px] bg-primary hover:bg-primary-hover text-surface text-[12px] font-semibold transition-colors whitespace-nowrap"
+          >
+            Try predictor →
+          </Link>
         </section>
       </div>
+
+      <PlanningFooter />
     </main>
   );
 }

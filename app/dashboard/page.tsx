@@ -2,6 +2,9 @@ import { auth, signOut } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import WorkspaceHeader from "@/components/WorkspaceHeader";
+import PageIntroBand from "@/components/PageIntroBand";
+import PlanningFooter from "@/components/PlanningFooter";
 import { findUserSavedRoutes } from "@/lib/queries/v1-cutoffs";
 import ChoiceListClient, {
   type SerializedSavedRoute,
@@ -42,48 +45,36 @@ export default async function DashboardPage() {
   }));
 
   return (
-    <main className="min-h-screen bg-paper text-ink pb-24">
-      {/* Header */}
-      <div className="no-print border-b border-border/60 bg-surface sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-6 md:px-12 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 sm:gap-6">
-            <Link
-              href="/"
-              className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted hover:text-ink uppercase transition-colors"
-            >
-              ChoicePilot
-            </Link>
-            <Link
-              href="/colleges"
-              className="hidden sm:inline data-label text-[10px] font-mono font-semibold text-muted hover:text-ink transition-colors uppercase tracking-widest"
-            >
-              Colleges
-            </Link>
-            <Link
-              href="/predictor"
-              className="hidden sm:inline data-label text-[10px] font-mono font-semibold text-muted hover:text-ink transition-colors uppercase tracking-widest"
-            >
-              Predictor
-            </Link>
-            <Link
-              href="/about-data"
-              className="hidden md:inline data-label text-[10px] font-mono font-semibold text-muted hover:text-ink transition-colors uppercase tracking-widest"
-            >
-              Data Policy
-            </Link>
-          </div>
-          <div className="flex items-center gap-4 sm:gap-6">
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
+      <WorkspaceHeader active="dashboard" />
+      <PageIntroBand
+        eyebrow="ORDER / STUDENT WORKSPACE"
+        title="Your choice list."
+        subtitle="Set your preference order, add private notes and prepare your counselling-day sheet."
+      />
+
+      <div className="flex-1 w-full max-w-[1280px] mx-auto px-5 md:px-10 py-8 md:py-10">
+        <ChoiceListClient
+          initialRoutes={serializedRoutes}
+          userName={session.user.name || session.user.email || "Student"}
+        />
+
+        <div className="no-print mt-10 pt-5 border-t border-border flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[12px] text-muted">
+            Signed in as{" "}
+            <span className="font-medium text-ink">
+              {session.user.name || session.user.email}
+            </span>
+          </p>
+          <div className="flex items-center gap-4">
             {session.user.role === "ADMIN" && (
               <Link
                 href="/admin"
-                className="data-label text-xs font-mono font-semibold text-primary hover:text-primary/80 transition-colors uppercase tracking-wider"
+                className="text-[12px] font-semibold text-primary hover:underline"
               >
-                Admin Console
+                Admin console →
               </Link>
             )}
-            <span className="data-label text-xs font-mono text-muted truncate max-w-[140px] sm:max-w-none">
-              {session.user.name || session.user.email}
-            </span>
             <form
               action={async () => {
                 "use server";
@@ -92,48 +83,16 @@ export default async function DashboardPage() {
             >
               <button
                 type="submit"
-                className="data-label text-xs font-mono font-semibold text-muted hover:text-ink transition-colors uppercase tracking-wider"
+                className="text-[12px] font-semibold text-muted hover:text-ink transition-colors"
               >
-                Logout
+                Log out
               </button>
             </form>
           </div>
         </div>
       </div>
 
-      {/* Title */}
-      <div className="no-print max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <span className="data-label text-[10px] font-mono font-semibold tracking-widest text-muted uppercase block mb-2">
-            COUNSELLING WORKSPACE
-          </span>
-          <h1 className="display-heading text-3xl sm:text-4xl font-normal leading-tight text-ink">
-            Ordered Choice List.
-          </h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/colleges"
-            className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink bg-surface border border-border hover:bg-border/10 rounded-full transition-colors"
-          >
-            Explore Colleges
-          </Link>
-          <Link
-            href="/predictor"
-            className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-surface bg-primary hover:bg-primary/95 rounded-full transition-colors"
-          >
-            Generate Predictor Route
-          </Link>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12">
-        <ChoiceListClient
-          initialRoutes={serializedRoutes}
-          userName={session.user.name || session.user.email || "Student"}
-        />
-      </div>
+      <PlanningFooter />
     </main>
   );
 }

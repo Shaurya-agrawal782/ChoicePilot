@@ -1,14 +1,11 @@
-import LandingHero from "@/components/landing/LandingHero";
-import DecisionStorySection from "@/components/landing/DecisionStorySection";
-import RecommendationPreviewSection from "@/components/landing/RecommendationPreviewSection";
+import WorkspaceHeader from "@/components/WorkspaceHeader";
+import FieldGuideHome from "@/components/landing/FieldGuideHome";
 
 export default function Home() {
   return (
-    <main>
-      <LandingHero />
-      <DecisionStorySection />
-      <RecommendationPreviewSection />
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
+      <WorkspaceHeader />
+      <FieldGuideHome />
     </main>
   );
 }
-

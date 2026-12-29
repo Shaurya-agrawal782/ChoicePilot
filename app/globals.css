@@ -1,30 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --color-midnight: #070B14;
-  --color-midnight-surface: #101827;
+  /* ChoicePilot Field Guide Tokens (from Figma) */
+  --color-midnight: #102E27;
+  --color-midnight-surface: #142B27;
   --color-warm-white: #F5F3EE;
-  --color-route-indigo: #4D78FF;
-  --color-route-amber: #F4B740;
-  --color-route-emerald: #20B486;
+  --color-route-indigo: #544685;
+  --color-route-amber: #A96324;
+  --color-route-emerald: #086449;
 
-  --color-paper: #F7F4EE;
+  --color-paper: #F3F6F3;
+  --color-paper-soft: #F8FAF7;
   --color-surface: #FFFFFF;
-  --color-ink: #111827;
-  --color-muted: #526075;
-  --color-border: #E5E0D7;
-  --color-primary: #2F5BFF;
+  --color-surface-soft: #FAFCFA;
+  --color-tint: #E5EEE7;
+  --color-map: #DCEFDA;
+  --color-mint: #CBF0B9;
 
-  --color-safe: #0F6F52;
-  --color-target: #9A5B00;
-  --color-dream: #6256D9;
-  --color-warning: #AD441F;
+  --color-ink: #142B27;
+  --color-forest: #102E27;
+  --color-muted: #475F58;
+  --color-border: #D8E3DA;
+  --color-border-strong: #C9DFCA;
+  --color-primary: #086449;
+  --color-primary-hover: #06503B;
+
+  --color-safe: #086449;
+  --color-safe-bg: #D8EFCD;
+  --color-target: #844800;
+  --color-target-bg: #FFE0BE;
+  --color-dream: #544685;
+  --color-dream-bg: #EDE7F8;
+  --color-warning: #844800;
+  --color-warning-bg: #FFE0BE;
 }
 
 @theme {
   --font-sans: var(--font-inter);
   --font-mono: var(--font-ibm-plex-mono);
-  --font-display: var(--font-instrument-serif);
+  --font-display: var(--font-manrope);
 
   --color-midnight: var(--color-midnight);
   --color-midnight-surface: var(--color-midnight-surface);
@@ -34,16 +48,29 @@
   --color-route-emerald: var(--color-route-emerald);
 
   --color-paper: var(--color-paper);
+  --color-paper-soft: var(--color-paper-soft);
   --color-surface: var(--color-surface);
+  --color-surface-soft: var(--color-surface-soft);
+  --color-tint: var(--color-tint);
+  --color-map: var(--color-map);
+  --color-mint: var(--color-mint);
+
   --color-ink: var(--color-ink);
+  --color-forest: var(--color-forest);
   --color-muted: var(--color-muted);
   --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
   --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
 
   --color-safe: var(--color-safe);
+  --color-safe-bg: var(--color-safe-bg);
   --color-target: var(--color-target);
+  --color-target-bg: var(--color-target-bg);
   --color-dream: var(--color-dream);
+  --color-dream-bg: var(--color-dream-bg);
   --color-warning: var(--color-warning);
+  --color-warning-bg: var(--color-warning-bg);
 }
 
 *, ::before, ::after {
@@ -59,12 +86,14 @@ body {
 }
 
 ::selection {
-  background-color: var(--color-primary);
-  color: var(--color-surface);
+  background-color: var(--color-mint);
+  color: var(--color-ink);
 }
 
 .display-heading {
-  font-family: var(--font-instrument-serif), serif;
+  font-family: var(--font-manrope), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
 .data-label {
@@ -78,7 +107,7 @@ body {
 @media print {
   body {
     background-color: #FFFFFF !important;
-    color: #000000 !important;
+    color: #142B27 !important;
   }
 
   .no-print {

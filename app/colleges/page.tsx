@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import CollegeExplorerClient from "@/components/colleges/CollegeExplorerClient";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
+import PageIntroBand from "@/components/PageIntroBand";
+import PlanningFooter from "@/components/PlanningFooter";
 import { getAvailableCities } from "@/lib/colleges";
 
 export const dynamic = "force-dynamic";
@@ -16,24 +18,15 @@ export default async function CollegesPage() {
   const availableCities = await getAvailableCities();
 
   return (
-    <main className="min-h-screen bg-paper text-ink">
+    <main className="min-h-screen flex flex-col bg-paper text-ink">
       <WorkspaceHeader active="colleges" />
+      <PageIntroBand
+        eyebrow="DISCOVER / COLLEGE EXPLORER"
+        title="Explore engineering colleges."
+        subtitle="Find MP B.Tech programmes by branch, city, college type and annual tuition."
+      />
 
-      {/* Page Header */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-10 md:pt-16 md:pb-12">
-        <span className="data-label text-[10px] sm:text-xs font-semibold tracking-widest text-muted font-mono uppercase">
-          COLLEGE EXPLORER
-        </span>
-        <h1 className="display-heading text-3xl sm:text-4xl lg:text-5xl font-normal leading-tight text-ink mt-3">
-          Explore engineering routes.
-        </h1>
-        <p className="text-sm sm:text-base text-muted leading-relaxed mt-3 max-w-xl">
-          Search and filter verified DTE MP engineering options across Madhya Pradesh.
-        </p>
-      </div>
-
-      {/* Explorer Body */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 pb-24">
+      <div className="flex-1 w-full max-w-[1280px] mx-auto px-5 md:px-10 py-8 md:py-10">
         <Suspense
           fallback={
             <div className="flex flex-col items-center justify-center py-24 gap-3">
@@ -47,6 +40,8 @@ export default async function CollegesPage() {
           <CollegeExplorerClient availableCities={availableCities} />
         </Suspense>
       </div>
+
+      <PlanningFooter />
     </main>
   );
 }
