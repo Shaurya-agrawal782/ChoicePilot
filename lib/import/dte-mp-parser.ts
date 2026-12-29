@@ -86,10 +86,10 @@ export interface AggregatedCsvRecord {
   degree: string;
   duration_years: number;
   exam_accepted: "JEE_MAIN";
-  annual_fee: "";
-  average_package: "";
-  highest_package: "";
-  placement_year: "";
+  annual_fee: number | "";
+  average_package: number | "";
+  highest_package: number | "";
+  placement_year: string;
   counselling_authority: "DTE MP";
   year: number;
   round: number;
@@ -693,8 +693,38 @@ export function extractDteMpPageRows(
   return { rows: parsedRows, skipped };
 }
 
+export interface ProgrammeMetaOverride {
+  annualFee?: number | null;
+  averagePackage?: number | null;
+  highestPackage?: number | null;
+  placementYear?: string | null;
+  feeSourceUrl?: string | null;
+  placementSourceUrl?: string | null;
+  notes?: string;
+}
+
+export interface CollegeMetaSpec {
+  default?: ProgrammeMetaOverride;
+  branches?: Partial<Record<BranchCode, ProgrammeMetaOverride>>;
+}
+
+function resolveProgrammeMeta(
+  collegeSlug: string,
+  branchCode: BranchCode,
+  metadataBySlug?: Record<string, CollegeMetaSpec>
+): ProgrammeMetaOverride | null {
+  if (!metadataBySlug) return null;
+  const spec = metadataBySlug[collegeSlug];
+  if (!spec) return null;
+  return {
+    ...(spec.default ?? {}),
+    ...(spec.branches?.[branchCode] ?? {}),
+  };
+}
+
 export function aggregateAndBuildCsvRecords(
-  candidates: NormalizedCutoffCandidate[]
+  candidates: NormalizedCutoffCandidate[],
+  metadataBySlug?: Record<string, CollegeMetaSpec>
 ): AggregatedCsvRecord[] {
   const grouped = new Map<
     string,
@@ -759,6 +789,15 @@ export function aggregateAndBuildCsvRecords(
       );
     }
 
+    const meta = resolveProgrammeMeta(
+      s.collegeSlug,
+      s.branchCode,
+      metadataBySlug
+    );
+    if (meta?.notes) {
+      notesParts.push(meta.notes);
+    }
+
     records.push({
       college_name: s.collegeName,
       college_slug: s.collegeSlug,
@@ -770,10 +809,10 @@ export function aggregateAndBuildCsvRecords(
       degree: "B.Tech",
       duration_years: 4,
       exam_accepted: "JEE_MAIN",
-      annual_fee: "",
-      average_package: "",
-      highest_package: "",
-      placement_year: "",
+      annual_fee: meta?.annualFee ?? "",
+      average_package: meta?.averagePackage ?? "",
+      highest_package: meta?.highestPackage ?? "",
+      placement_year: meta?.placementYear ?? "",
       counselling_authority: "DTE MP",
       year: s.year,
       round: s.round,

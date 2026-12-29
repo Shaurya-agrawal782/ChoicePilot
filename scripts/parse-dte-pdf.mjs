@@ -182,20 +182,45 @@ async function main() {
     );
   }
 
-  const aggregated = aggregateAndBuildCsvRecords(normalizedCandidates);
+  const metadataPath = path.resolve(
+    process.cwd(),
+    "data/verified-college-metadata.json"
+  );
+  const metadataBySlug = fs.existsSync(metadataPath)
+    ? JSON.parse(fs.readFileSync(metadataPath, "utf8")).colleges ?? {}
+    : undefined;
+
+  const aggregated = aggregateAndBuildCsvRecords(
+    normalizedCandidates,
+    metadataBySlug
+  );
   const csvText = serializeCutoffsToCsv(aggregated);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, csvText, "utf8");
 
   const collegesCount = new Set(aggregated.map((r) => r.college_slug)).size;
-  const programsCount = new Set(
-    aggregated.map((r) => `${r.college_slug}|${r.branch_code}`)
-  ).size;
+  const uniquePrograms = new Map();
+  for (const r of aggregated) {
+    uniquePrograms.set(`${r.college_slug}|${r.branch_code}`, r);
+  }
+  const programsCount = uniquePrograms.size;
+  const feeVerifiedCount = [...uniquePrograms.values()].filter(
+    (r) => r.annual_fee !== ""
+  ).length;
+  const pkgVerifiedCount = [...uniquePrograms.values()].filter(
+    (r) => r.average_package !== "" || r.highest_package !== ""
+  ).length;
 
   console.log("\nDTE MP PDF Parser Summary:");
   console.log(`  Output CSV:                    ${outPath}`);
   console.log(`  Colleges matched:              ${collegesCount}`);
   console.log(`  Programmes matched:            ${programsCount}`);
+  console.log(
+    `  Programmes with verified fee:  ${feeVerifiedCount}/${programsCount}`
+  );
+  console.log(
+    `  Programmes with verified pkg:  ${pkgVerifiedCount}/${programsCount}`
+  );
   console.log(`  Aggregated CSV rows written:   ${aggregated.length}`);
   console.log(`  Raw table rows scanned:        ${counters.totalExtractedRows}`);
   console.log(`  Matched target college rows:   ${counters.matchedCollegeRows}`);

@@ -2,7 +2,7 @@
 
 > Deterministic engineering counselling & preference-list planner for Madhya Pradesh students — engineered with provenance-tracked cutoff pipelines, pool-isolated PostgreSQL modelling, true-100 multi-year scoring, and full-stack CI verification.
 
-**Live Preview:** https://choice-pilot-5hyd.vercel.app/
+**Live Preview:** https://choice-pilot.vercel.app/
 
 ![Landing Hero](docs/media/landing-hero.png)
 
@@ -88,6 +88,7 @@ flowchart LR
 ## Dataset Provenance & Empirical Backtest Results
 
 - **Verified Dataset (`data/verified-cutoffs.csv`):** **15 Madhya Pradesh B.Tech colleges** across **77 canonical programmes** and **1,835 aggregated `VERIFIED` cutoff rows** parsed from official **DTE MP 2024 & 2025 Round 1 and Round 2** JEE Main Common Merit Rank (`CRL`) PDFs in `data/raw/manifest.json` (`0` malformed rows across `7,980` scanned table rows; `204/204` (`11.1%`) spot-check audit match).
+- **Verified Fee & Placement Coverage ([`data/verified-college-metadata.json`](data/verified-college-metadata.json)):** **73/77 programmes** (14/15 colleges) carry verified official `2024–27` tuition/academic fees from institutional fee notices and MP Admission & Fee Regulatory Committee (`AFRC`) orders, and **52/77 programmes** carry verified `T&P` average/highest or `NIRF'2026` 4-yr UG median salary disclosures (`REWA`/`REC` omitted metrics remain strictly `null`).
 - **Multi-Category & Pool Coverage:** Covers `GENERAL (854)`, `OBC (275)`, `EWS (266)`, `SC (254)`, `ST (186)`, `MP_DOMICILE (1,672)`, `ALL_INDIA (163)`, and `OPEN (1,190) / FEMALE (413) / TFW (232)` seat pools. Predictor, Compare, and Saved Routes strictly isolate `MP_DOMICILE · OPEN` cutoffs.
 - **Empirical `2024 → 2025` Backtest Calibration (`npm run backtest -- --sweep`):** Across **515 cross-year pairs (`4,635` deterministic probe queries, `+11.13%` mean YoY rank relaxation)**, tightening `DEFAULT_BAND_THRESHOLDS.safeFactor` from **`0.85 → 0.80`** (retaining `1.25x` Dream ceiling):
   - **`SAFE` Hit Rate:** **`98.4%`** overall (`98.0% → 98.4%`), reducing `SAFE` false optimism by **`20%` (`2.0% → 1.6%`)**, and cutting Round-2 volatility false optimism by **`3.7 pp` (`83.0% → 86.7%` hit rate across 313 R2 pairs)**.
@@ -100,7 +101,7 @@ flowchart LR
 
 Every push and pull request to `main` triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) against an ephemeral `postgres:16-alpine` service container:
 
-- **Unit & Mocked API Suite (`npm test` via Vitest):** 10 test files / 47 tests covering DTE MP coordinate PDF parsing & R2 gender aggregation, true-100 scoring weights, multi-year volatility warnings, pool/quota isolation, formula-safe CSV export, CSV importer validation rules, backtest metric math, rate limiting, and Route Handler RBAC/ownership isolation (`/api/auth/signup`, `/api/predictor`, `/api/saved-routes`, `/api/saved-routes/reorder`, `/api/admin/**`).
+- **Unit & Mocked API Suite (`npm test` via Vitest):** 10 test files / 48 tests covering DTE MP coordinate PDF parsing & R2 gender aggregation, fee/placement metadata merging, true-100 scoring weights, multi-year volatility warnings, pool/quota isolation, formula-safe CSV export, CSV importer validation rules, backtest metric math, rate limiting, and Route Handler RBAC/ownership isolation (`/api/auth/signup`, `/api/predictor`, `/api/saved-routes`, `/api/saved-routes/reorder`, `/api/admin/**`).
 - **Real PostgreSQL Integration Suite (`npm run test:db`):** Verifies atomic `RateLimitBucket` window enforcement/reset and `SavedRoute` append/note/reorder/delete-compaction transactions against live PostgreSQL.
 - **Playwright End-to-End Suite (`npm run test:e2e`):** Automates `/` → `/colleges` URL filter + Browser Back restoration → `/predictor` → `/compare` → `/signup` → `/login` → `/dashboard` priority reorder + note persistence across reload + shortlist comparison.
 - **Static & Build Gates:** `npm run lint` (ESLint) · `npx tsc --noEmit` (TypeScript strict) · `npm run build` (Next.js 16 Turbopack production build).

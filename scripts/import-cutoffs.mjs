@@ -140,26 +140,31 @@ async function runImport() {
               degree: row.degree,
               durationYears: row.duration_years,
             };
-            if (row.annual_fee !== null && row.annual_fee !== undefined) {
-              updateData.annualFee = row.annual_fee;
+            if (
+              replaceDemo ||
+              (row.annual_fee !== null && row.annual_fee !== undefined)
+            ) {
+              updateData.annualFee = row.annual_fee ?? null;
             }
             if (
-              row.average_package !== null &&
-              row.average_package !== undefined
+              replaceDemo ||
+              (row.average_package !== null &&
+                row.average_package !== undefined)
             ) {
-              updateData.averagePackage = row.average_package;
+              updateData.averagePackage = row.average_package ?? null;
             }
             if (
-              row.highest_package !== null &&
-              row.highest_package !== undefined
+              replaceDemo ||
+              (row.highest_package !== null &&
+                row.highest_package !== undefined)
             ) {
-              updateData.highestPackage = row.highest_package;
+              updateData.highestPackage = row.highest_package ?? null;
             }
             if (
-              row.placement_year !== null &&
-              row.placement_year !== undefined
+              replaceDemo ||
+              (row.placement_year !== null && row.placement_year !== undefined)
             ) {
-              updateData.placementYear = row.placement_year;
+              updateData.placementYear = row.placement_year ?? null;
             }
 
             const program = await tx.program.upsert({

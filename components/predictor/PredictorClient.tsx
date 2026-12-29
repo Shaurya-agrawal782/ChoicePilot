@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -67,7 +67,6 @@ function RecommendationCard({
   onToggleSave: () => void;
 }) {
   const band = BAND_CONFIG[rec.chanceBand];
-  const [saveHovered, setSaveHovered] = useState(false);
 
   return (
     <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-sm">
@@ -154,7 +153,7 @@ function RecommendationCard({
                 ₹{rec.averagePackage.toFixed(1)}L
               </div>
               <div className="data-label text-[9px] font-mono text-muted uppercase tracking-wider">
-                Avg Package
+                Avg / Median Pkg
               </div>
             </div>
           )}
@@ -246,16 +245,21 @@ function RecommendationCard({
         <button
           type="button"
           onClick={onToggleSave}
-          onMouseEnter={() => setSaveHovered(true)}
-          onMouseLeave={() => setSaveHovered(false)}
           disabled={isSaving}
-          className={`inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold uppercase tracking-wider rounded-full border transition-all ${
+          className={`group inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold uppercase tracking-wider rounded-full border transition-all ${
             isSaved
               ? "bg-primary/10 border-primary/40 text-primary hover:bg-primary/20"
               : "bg-surface border-border text-muted hover:text-ink hover:bg-border/10"
           }`}
         >
-          {isSaved ? (saveHovered ? "Remove" : "Saved") : "Save Route"}
+          {isSaved ? (
+            <>
+              <span className="group-hover:hidden">Saved</span>
+              <span className="hidden group-hover:inline">Remove</span>
+            </>
+          ) : (
+            "Save Route"
+          )}
         </button>
       </div>
     </div>
@@ -369,6 +373,7 @@ export default function PredictorClient({
   const { data: session, status } = useSession();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [savingIds, setSavingIds] = useState<string[]>([]);
+  const savedOverridesRef = useRef<Map<string, boolean>>(new Map());
 
   // Request state
   const [loading, setLoading] = useState(shouldAutoRun);
@@ -378,6 +383,10 @@ export default function PredictorClient({
   // Compare state
   const [selectedRoutes, setSelectedRoutes] = useState<Recommendation[]>([]);
   const [selectionWarning, setSelectionWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    savedOverridesRef.current.clear();
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (status === "loading" || !session?.user?.id) {
@@ -394,7 +403,14 @@ export default function PredictorClient({
       })
       .then((data) => {
         if (active && Array.isArray(data)) {
-          setSavedIds(data.map((item: { programId: string }) => item.programId));
+          const merged = new Set<string>(
+            data.map((item: { programId: string }) => item.programId)
+          );
+          for (const [id, wantSaved] of savedOverridesRef.current.entries()) {
+            if (wantSaved) merged.add(id);
+            else merged.delete(id);
+          }
+          setSavedIds([...merged]);
         }
       })
       .catch((err) => {
@@ -479,6 +495,7 @@ export default function PredictorClient({
     }
 
     const isSaved = savedIds.includes(programId);
+    savedOverridesRef.current.set(programId, !isSaved);
     setSavingIds((prev) =>
       prev.includes(programId) ? prev : [...prev, programId]
     );
@@ -494,6 +511,7 @@ export default function PredictorClient({
         if (!res.ok) throw new Error("Unable to remove saved route.");
       } catch (err) {
         console.error(err);
+        savedOverridesRef.current.set(programId, true);
         setSavedIds((prev) =>
           prev.includes(programId) ? prev : [...prev, programId]
         );
@@ -513,6 +531,7 @@ export default function PredictorClient({
         if (!res.ok) throw new Error("Unable to save route.");
       } catch (err) {
         console.error(err);
+        savedOverridesRef.current.set(programId, false);
         setSavedIds((prev) => prev.filter((id) => id !== programId));
       } finally {
         setSavingIds((prev) => prev.filter((id) => id !== programId));

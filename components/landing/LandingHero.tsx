@@ -42,9 +42,9 @@ export default function LandingHero() {
     <section className="relative w-full min-h-screen lg:h-[90vh] lg:min-h-[600px] lg:max-h-[800px] flex flex-col bg-midnight text-warm-white overflow-hidden bg-[radial-gradient(ellipse_at_top_left,_var(--color-midnight-surface)_0%,_var(--color-midnight)_60%)]">
       {/* Navbar Entrance */}
       <motion.div
-        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+        initial={false}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: shouldReduceMotion ? 0.15 : 0.55, ease: EASE_OUT }}
+        transition={{ duration: shouldReduceMotion ? 0.15 : 0.4, ease: EASE_OUT }}
         className="w-full z-10"
       >
         <HeroNavbar />
@@ -56,7 +56,7 @@ export default function LandingHero() {
         {/* Left Column: Staggered Entrance */}
         <motion.div
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="visible"
           className="flex-1 flex flex-col items-start text-left gap-5 lg:gap-6 max-w-2xl w-full"
         >
@@ -116,11 +116,10 @@ export default function LandingHero() {
 
         {/* Right Column: Decision Atlas Panel Entrance */}
         <motion.div
-          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.985 }}
+          initial={false}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{
-            duration: shouldReduceMotion ? 0.2 : 0.7,
-            delay: shouldReduceMotion ? 0.15 : 0.5,
+            duration: shouldReduceMotion ? 0.15 : 0.4,
             ease: EASE_OUT,
           }}
           className="flex-1 w-full max-w-md lg:max-w-[460px] xl:max-w-[500px]"

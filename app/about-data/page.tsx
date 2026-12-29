@@ -59,6 +59,9 @@ export default function AboutDataPage() {
               <code className="font-mono text-xs bg-surface px-1.5 py-0.5 rounded border border-border">MP_DOMICILE · OPEN</code>{" "}
               cutoffs so special pools never skew general chance bands.
             </p>
+            <p>
+              Institutional fee and placement coverage is audited separately from official fee circulars, Madhya Pradesh Admission &amp; Fee Regulatory Committee (AFRC) orders, institutional T&amp;P summaries, and NIRF&apos;2026 Engineering disclosures (<strong>73/77 programmes</strong> with verified annual fees; <strong>52/77 programmes</strong> with verified average, median, or highest CTC). Where an institution has not published a verifiable figure, fields stay explicitly null rather than estimated.
+            </p>
           </div>
         </section>
 

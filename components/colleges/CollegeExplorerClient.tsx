@@ -191,7 +191,7 @@ function CollegeExplorerInner({
               : `${data.pagination.total} college${data.pagination.total !== 1 ? "s" : ""} found`}
           </span>
           {data.pagination.totalPages > 0 && (
-            <span className="data-label text-[10px] font-mono text-muted/60">
+            <span className="data-label text-[10px] font-mono text-muted">
               Page {data.pagination.page} of {data.pagination.totalPages}
             </span>
           )}
@@ -200,7 +200,7 @@ function CollegeExplorerInner({
 
       {/* Loading */}
       {loading && (
-        <div className="flex flex-col items-center justify-center py-24 gap-3">
+        <div className="flex flex-col items-center justify-center min-h-[540px] py-24 gap-3">
           <div className="w-6 h-6 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
           <span className="data-label text-xs font-mono text-muted">
             Loading colleges…

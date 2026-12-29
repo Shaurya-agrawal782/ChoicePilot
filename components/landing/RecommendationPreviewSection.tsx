@@ -31,7 +31,7 @@ export default function RecommendationPreviewSection() {
               <div className="flex items-start gap-3">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary/60 mt-2 shrink-0" />
                 <div>
-                  <h4 className="text-sm font-semibold text-ink">Cutoff-aware</h4>
+                  <h3 className="text-sm font-semibold text-ink">Cutoff-aware</h3>
                   <p className="text-xs sm:text-sm text-muted mt-0.5 leading-relaxed">
                     Historical eligibility is separated from personal preference.
                   </p>
@@ -42,7 +42,7 @@ export default function RecommendationPreviewSection() {
               <div className="flex items-start gap-3">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary/60 mt-2 shrink-0" />
                 <div>
-                  <h4 className="text-sm font-semibold text-ink">Budget-conscious</h4>
+                  <h3 className="text-sm font-semibold text-ink">Budget-conscious</h3>
                   <p className="text-xs sm:text-sm text-muted mt-0.5 leading-relaxed">
                     Choices outside your plan are clearly flagged.
                   </p>
@@ -53,7 +53,7 @@ export default function RecommendationPreviewSection() {
               <div className="flex items-start gap-3">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary/60 mt-2 shrink-0" />
                 <div>
-                  <h4 className="text-sm font-semibold text-ink">Source-backed</h4>
+                  <h3 className="text-sm font-semibold text-ink">Source-backed</h3>
                   <p className="text-xs sm:text-sm text-muted mt-0.5 leading-relaxed">
                     Important figures carry verification context.
                   </p>
@@ -109,7 +109,7 @@ export default function RecommendationPreviewSection() {
                     <div className="flex justify-between items-baseline">
                       <span className="text-xs sm:text-sm font-medium text-ink">{score.label}</span>
                       <span className="data-label text-xs font-mono text-muted">
-                        {score.value} <span className="text-muted/60">/ {score.max}</span>
+                        {score.value} <span className="text-muted">/ {score.max}</span>
                       </span>
                     </div>
                     <div className="w-full h-1.5 bg-border/40 rounded-full overflow-hidden">
@@ -141,7 +141,7 @@ export default function RecommendationPreviewSection() {
               </div>
               
               {/* Data Context Note */}
-              <p className="data-label text-[9px] text-muted/80 font-mono tracking-wide text-center mt-2">
+              <p className="data-label text-[9px] text-muted font-mono tracking-wide text-center mt-2">
                 Historical cutoff guidance · Verify current-year data before counselling
               </p>
               

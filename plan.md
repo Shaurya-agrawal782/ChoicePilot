@@ -200,7 +200,7 @@ Module 0 (DB & Git Sync)
   - [x] Populated **Dataset Provenance & Empirical Backtest Metrics** (`15 colleges · 77 programmes · 1,835 VERIFIED cutoffs`, `98.4%` Safe hit rate) in `README.md` and `docs/BACKTEST_REPORT.md`.
 - [ ] **Full Production Deployment & Live QA**
   - Push clean commits to `main`, run `npx prisma migrate deploy` + verified CSV import on production Neon DB, and deploy to Vercel.
-  - Smoke-test every live route on `https://choice-pilot-5hyd.vercel.app/` on both Desktop and Mobile viewports (including sign up, save, reorder, print view, and `/about-data`).
+  - Smoke-test every live route on `https://choice-pilot.vercel.app/` on both Desktop and Mobile viewports (including sign up, save, reorder, print view, and `/about-data`).
   - Run Chrome Lighthouse audit on `/` and `/colleges` and fix any accessibility, contrast, or LCP/CLS issues.
 
 ---

@@ -246,7 +246,7 @@ function ProgramCard({
                 {formatPackage(program.averagePackage)}
               </div>
               <div className="data-label text-[9px] font-mono text-muted uppercase tracking-wider">
-                Avg Package
+                Avg / Median Pkg
               </div>
             </div>
           )}

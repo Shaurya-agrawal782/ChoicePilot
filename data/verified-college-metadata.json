@@ -1,0 +1,201 @@
+{
+  "generatedAt": "2026-12-29",
+  "convention": {
+    "annualFee": "INR per year academic + tuition fee for B.Tech 1st Year regular/MP-domicile admission excluding refundable caution deposit where itemized separately, optional bus/hostel charges, and private statutory maxima when a campus circular specifies branch-wise lower charges.",
+    "averagePackage": "Institutional average B.Tech CTC (LPA) OR official NIRF'2026 UG 4-Year graduating cohort median salary (LPA) where T&P mean CTC is unpublished; strictly null when neither is published by the institution.",
+    "highestPackage": "Official published highest domestic/overall B.Tech offer (LPA) for the specific campus.",
+    "placementYear": "Calendar/graduating year matching the verified NIRF or T&P report."
+  },
+  "colleges": {
+    "sgsits-indore": {
+      "default": {
+        "annualFee": 220000,
+        "averagePackage": 5.5,
+        "highestPackage": 18.0,
+        "placementYear": "2024",
+        "feeSourceUrl": "https://www.sgsits.ac.in/academics/courses/ug",
+        "placementSourceUrl": "https://www.sgsits.ac.in/placement",
+        "notes": "Fee: sgsits.ac.in UG page states Approx. ₹2.20L–₹2.60L/yr (lower bound recorded); Placement: sgsits.ac.in/placement reports 5.5+ avg & 18+ highest (2024)"
+      }
+    },
+    "iet-davv-indore": {
+      "default": {
+        "annualFee": 97950,
+        "highestPackage": 22.0,
+        "placementYear": "2026",
+        "feeSourceUrl": "https://www.ietdavv.edu.in/media/ietnew/UG_Admissions_BTech.pdf",
+        "placementSourceUrl": "https://www.ietdavv.edu.in/media/main/downloads/Placement_IET.pdf",
+        "notes": "Fee: Odd ₹47,750 + Even ₹42,750 Academic/Dev + ₹7,450 Boys Student Service Fee = ₹97,950/yr (excl. ₹4,000 caution & ₹2,750/sem exam fee); Placement: Batch 2025-26 Summary p.1"
+      },
+      "branches": {
+        "CSE": { "averagePackage": 7.49 },
+        "IT": { "averagePackage": 7.47 },
+        "EC": { "averagePackage": 6.43 },
+        "CE": { "averagePackage": 6.65 },
+        "ME": { "averagePackage": 6.17 }
+      }
+    },
+    "mits-gwalior": {
+      "default": {
+        "annualFee": 160000,
+        "averagePackage": 4.5,
+        "highestPackage": null,
+        "placementYear": "2025",
+        "feeSourceUrl": "https://web.mitsgwalior.in/images/fee%20structure/2026%20admitted/1Notice%20No.%2092%20Dated%2024.06.2026%20-%20Fee%20Structure%20for%20B.%20Tech%20Programme-Admission%20Year%202026-2027.pdf",
+        "placementSourceUrl": "https://web.mitsgwalior.in/images/mainmenu/nirf/2026/NIRF%202026%20Engineerging_compressed.pdf",
+        "notes": "Fee: Notice No. 92 (24.06.2026) Grand Total ₹1,60,000/yr all B.Tech branches/categories; Placement: NIRF'2026 [IR-E-U-1329] 2024-25 UG 4-yr median ₹4.50 LPA"
+      }
+    },
+    "jec-jabalpur": {
+      "default": {
+        "annualFee": 25019,
+        "averagePackage": null,
+        "highestPackage": 21.0,
+        "placementYear": "2026",
+        "feeSourceUrl": "https://www.jecjabalpur.ac.in/images/shikshan_shulk_2026-2027.pdf",
+        "placementSourceUrl": "https://www.jecjabalpur.ac.in/placement-cell/placement-record",
+        "notes": "Fee: Session 2026-27 pp.1-3 Tuition ₹22,300 + Yr-1 Inst ₹2,169 + Univ ₹550 = ₹25,019 MP domicile (Yrs 2-4 ₹23,269); Placement: 2025-26 Highest ₹21 LPA (avg range ₹5.5-7.5 LPA, exact mean omitted)"
+      }
+    },
+    "uit-rgpv-bhopal": {
+      "default": {
+        "annualFee": 24920,
+        "averagePackage": null,
+        "highestPackage": null,
+        "placementYear": null,
+        "feeSourceUrl": "https://www.uitrgpv.ac.in/LastestDownloads/FS/I%20yr_220526050642.pdf",
+        "notes": "Fee: Notice UIT-No. 919 (22 May 2026) 2026-27 Total ₹24,920/yr academic fee (excl. optional ₹9,600 bus); current-cycle CTC omitted on official site"
+      }
+    },
+    "sati-vidisha": {
+      "default": {
+        "annualFee": 94900,
+        "averagePackage": null,
+        "highestPackage": null,
+        "placementYear": null,
+        "feeSourceUrl": "https://www.satiengg.in/images/vvncc/Fee%20Structure/2026-27/01%20B.Tech.%20Ist%20Year%202026-27.pdf",
+        "notes": "Fee: 2026-27 Ist Yr Non-Refundable Total-B ₹94,900 (Tuition ₹55,000 + Other ₹39,900, excl. ₹2,000 caution); official placement PDFs omit aggregate CTC"
+      }
+    },
+    "uec-ujjain": {
+      "default": {
+        "annualFee": 24590,
+        "averagePackage": 4.2,
+        "highestPackage": 7.0,
+        "placementYear": "2026",
+        "feeSourceUrl": "https://www.uecu.ac.in/images/2026/June-2026/Fee_Structure/admission_fee_Notice_B.Tech.pdf",
+        "placementSourceUrl": "https://www.uecu.ac.in/images/684/Placement_Summary_2025-26.pdf",
+        "notes": "Fee: Notice 12/05/2026 2026-27 Total ₹24,590/yr (excl. hostel); Placement: Summary 2025-26 Avg 4.2 LPA, Highest 7 LPA (NIRF'2026 median ₹4.31 LPA)"
+      }
+    },
+    "igec-sagar": {
+      "default": {
+        "annualFee": 24470,
+        "averagePackage": null,
+        "highestPackage": null,
+        "placementYear": null,
+        "feeSourceUrl": "https://igecsagar.ac.in/images/files/Indira_Gandhi_Engineering_College_Sagar_2024_Brochure-2.pdf",
+        "notes": "Fee: Information Brochure 2024-25 p.9 Total ₹24,470/yr (Tuition ₹22,300 + Other ₹1,170 + Caution ₹1,000); brochure omits institutional aggregate CTC"
+      }
+    },
+    "rec-rewa": {
+      "default": {
+        "annualFee": null,
+        "averagePackage": null,
+        "highestPackage": null,
+        "placementYear": null,
+        "notes": "Official domain recrewa.ac.in returned connection resets during collection; fee & placement left unverified (null)"
+      }
+    },
+    "lnct-bhopal": {
+      "default": {
+        "averagePackage": 5.5,
+        "highestPackage": null,
+        "placementYear": "2025",
+        "feeSourceUrl": "https://lnct.ac.in/wp-content/uploads/2024/07/LNCT-fee-structure.pdf",
+        "placementSourceUrl": "https://lnct.ac.in/wp-content/uploads/2026/05/LNCT_Engg.pdf",
+        "notes": "Fee: Notice LNCT/ADM/2024/Fee/I per-branch B.Tech 1st Yr total; Placement: NIRF'2026 [IR-E-C-36022] 2024-25 UG 4-yr median ₹5.50 LPA"
+      },
+      "branches": {
+        "CSE": { "annualFee": 137100 },
+        "EC": { "annualFee": 132600 },
+        "AIML": { "annualFee": 123900 },
+        "CE": { "annualFee": 100000 },
+        "ME": { "annualFee": 100000 }
+      }
+    },
+    "lncts-bhopal": {
+      "default": {
+        "averagePackage": 5.0,
+        "highestPackage": null,
+        "placementYear": "2025",
+        "feeSourceUrl": "https://lnct.ac.in/wp-content/uploads/2024/07/LNCTS-fee-structure.pdf",
+        "placementSourceUrl": "https://lnct.ac.in/wp-content/uploads/2026/05/LNCTS_Engg.pdf",
+        "notes": "Fee: Notice LNCTS/ADM/2024/Fee/I per-branch B.Tech 1st Yr total; Placement: NIRF'2026 [IR-E-C-36009] 2024-25 UG 4-yr median ₹5.00 LPA"
+      },
+      "branches": {
+        "CSE": { "annualFee": 130500 },
+        "EC": { "annualFee": 126000 },
+        "AIML": { "annualFee": 120000 },
+        "CE": { "annualFee": 90000 },
+        "ME": { "annualFee": 90000 }
+      }
+    },
+    "oist-bhopal": {
+      "default": {
+        "averagePackage": 4.25,
+        "highestPackage": null,
+        "placementYear": "2025",
+        "feeSourceUrl": "https://web.afrcmp.org/FeesInformation/Frm_ShowInstitutes.aspx",
+        "placementSourceUrl": "https://synques-dyn-cdn.s3.ap-south-1.amazonaws.com/oriental/oist-bhopal/pdf/nirf-oist26.pdf",
+        "notes": "Fee: MP AFRC 2026-27 Statutory Order (₹65,215/sem NBA-accredited, ₹60,000/sem non-accredited); Placement: NIRF'2026 [IR-E-C-36117] 2024-25 UG 4-yr median ₹4.25 LPA"
+      },
+      "branches": {
+        "CSE": { "annualFee": 130430 },
+        "EC": { "annualFee": 130430 },
+        "CE": { "annualFee": 130430 },
+        "ME": { "annualFee": 130430 },
+        "AIML": { "annualFee": 120000 },
+        "IT": { "annualFee": 120000 }
+      }
+    },
+    "tit-bhopal": {
+      "default": {
+        "annualFee": 100000,
+        "averagePackage": null,
+        "highestPackage": null,
+        "placementYear": null,
+        "feeSourceUrl": "https://web.afrcmp.org/FeesInformation/Frm_ShowInstitutes.aspx",
+        "notes": "Fee: MP AFRC 2025-26/2026-27 Statutory Order ₹50,000/sem × 2 = ₹1,00,000/yr; 2024-26 placement brochure omits aggregate CTC"
+      }
+    },
+    "acropolis-indore": {
+      "default": {
+        "annualFee": 76000,
+        "averagePackage": null,
+        "highestPackage": 12.0,
+        "placementYear": "2026",
+        "feeSourceUrl": "https://web.afrcmp.org/FeesInformation/Frm_ShowInstitutes.aspx",
+        "placementSourceUrl": "https://www.aitr.ac.in/placements",
+        "notes": "Fee: MP AFRC 2025-26 Statutory Order Indore ₹38,000/sem × 2 = ₹76,000/yr; Placement: AITR /placements 2025-26 reports Highest 12 LPA (avg omitted)"
+      }
+    },
+    "ips-academy-indore": {
+      "default": {
+        "averagePackage": 4.09,
+        "highestPackage": null,
+        "placementYear": "2025",
+        "feeSourceUrl": "https://web.afrcmp.org/FeesInformation/Frm_ShowInstitutes.aspx",
+        "placementSourceUrl": "https://ies.ipsacademy.org/wp-content/uploads/2018/02/NIRF-2026-MP20260223-.pdf",
+        "notes": "Fee: MP AFRC 2025-26 Statutory Order Indore (₹69,295/sem accredited CSE/CE, ₹63,750/sem non-accredited); Placement: NIRF'2026 [IR-E-C-36010] 2024-25 UG 4-yr median ₹4.09 LPA"
+      },
+      "branches": {
+        "CSE": { "annualFee": 138590 },
+        "CE": { "annualFee": 138590 },
+        "AIML": { "annualFee": 127500 },
+        "EC": { "annualFee": 127500 },
+        "ME": { "annualFee": 127500 }
+      }
+    }
+  }
+}

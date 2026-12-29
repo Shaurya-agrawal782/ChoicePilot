@@ -234,7 +234,7 @@ function ShortlistComparisonView({
                           : "—"}
                       </div>
                       <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Average Package
+                        Avg / Median Package
                       </div>
                     </div>
 
@@ -679,7 +679,7 @@ export default async function ComparePage({
                         {rec.averagePackage !== null ? `₹${rec.averagePackage.toFixed(1)}L` : "—"}
                       </div>
                       <div className="data-label text-[8px] font-mono text-muted uppercase tracking-wider mt-0.5">
-                        Average Package
+                        Avg / Median Package
                       </div>
                     </div>
                   </div>

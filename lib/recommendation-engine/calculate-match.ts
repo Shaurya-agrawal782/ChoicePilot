@@ -427,10 +427,10 @@ export function calculateMatch(
     if (prog.averagePackage !== null) {
       if (prog.averagePackage >= 6) {
         reasons.push(
-          `Strong placements — avg package ₹${prog.averagePackage.toFixed(1)}L`
+          `Strong placements — avg/median package ₹${prog.averagePackage.toFixed(1)}L`
         );
       } else if (prog.averagePackage >= 4) {
-        reasons.push(`Average package ₹${prog.averagePackage.toFixed(1)}L`);
+        reasons.push(`Avg/median package ₹${prog.averagePackage.toFixed(1)}L`);
       }
     }
 

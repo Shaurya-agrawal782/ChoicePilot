@@ -11,14 +11,14 @@
   --color-paper: #F7F4EE;
   --color-surface: #FFFFFF;
   --color-ink: #111827;
-  --color-muted: #64748B;
+  --color-muted: #526075;
   --color-border: #E5E0D7;
   --color-primary: #2F5BFF;
 
-  --color-safe: #168866;
-  --color-target: #D58B18;
+  --color-safe: #0F6F52;
+  --color-target: #9A5B00;
   --color-dream: #6256D9;
-  --color-warning: #C85A32;
+  --color-warning: #AD441F;
 }
 
 @theme {

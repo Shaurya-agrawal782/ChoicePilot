@@ -213,4 +213,57 @@ describe("DTE MP PDF parser & normalizer", () => {
     expect(validated.rows).toHaveLength(1);
     expect(validated.summary.years[0]).toBe(2025);
   });
+
+  it("merges verified institutional fee and placement overrides by slug and branch", () => {
+    const sampleHash = "a".repeat(64);
+    const records = aggregateAndBuildCsvRecords(
+      [
+        {
+          collegeSlug: "iet-davv-indore",
+          collegeName: "IET DAVV Indore",
+          city: "Indore",
+          state: "Madhya Pradesh",
+          collegeType: "AUTONOMOUS",
+          branchCode: "CSE",
+          branchName: "Computer Science & Engineering",
+          year: 2025,
+          round: 1,
+          category: "GENERAL",
+          quota: "MP_DOMICILE",
+          seatPool: "OPEN",
+          openingRank: 28000,
+          closingRank: 35000,
+          officialInstituteName: "Institute of Engineering and Technology, DAVV",
+          officialBranchRaw: "COMPUTER SCIENCE",
+          officialAllottedCategory: "UR / X OP",
+          officialDomicile: "MP",
+          totalAllotted: 90,
+          sourceTitle: "DTE MP 2025 B.Tech First Round Cutoff",
+          sourceUrl: "https://dte.mponline.gov.in/2025-r1.pdf",
+          sourceSha256: sampleHash,
+          sourceDownloadedAt: "2026-12-28T19:35:59.000Z",
+        },
+      ],
+      {
+        "iet-davv-indore": {
+          default: {
+            annualFee: 97950,
+            highestPackage: 22,
+            placementYear: "2026",
+            notes: "Verified UG brochure fee",
+          },
+          branches: {
+            CSE: { averagePackage: 7.49 },
+          },
+        },
+      }
+    );
+
+    expect(records).toHaveLength(1);
+    expect(records[0].annual_fee).toBe(97950);
+    expect(records[0].average_package).toBe(7.49);
+    expect(records[0].highest_package).toBe(22);
+    expect(records[0].placement_year).toBe("2026");
+    expect(records[0].source_notes).toMatch(/Verified UG brochure fee/);
+  });
 });

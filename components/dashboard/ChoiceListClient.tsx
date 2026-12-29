@@ -414,7 +414,7 @@ export default function ChoiceListClient({
 
                       <div>
                         <span className="data-label text-[9px] font-mono text-muted uppercase block">
-                          Avg Package
+                          Avg / Median Pkg
                         </span>
                         <span className="data-label text-sm font-mono font-semibold text-safe">
                           {program.averagePackage

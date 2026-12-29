@@ -48,9 +48,9 @@ export default function CollegeCard({ college }: { college: College }) {
             </span>
           </div>
 
-          <h3 className="text-base sm:text-lg font-semibold text-ink tracking-tight mt-1">
+          <h2 className="text-base sm:text-lg font-semibold text-ink tracking-tight mt-1">
             {college.name}
-          </h3>
+          </h2>
           <p className="data-label text-xs font-mono text-muted mt-0.5">
             {college.city} · {college.state ?? "Madhya Pradesh"}
           </p>
@@ -90,7 +90,7 @@ export default function CollegeCard({ college }: { college: College }) {
                 ₹{maxAvgPackage.toFixed(1)}L
               </div>
               <div className="data-label text-[9px] font-mono text-muted uppercase tracking-wider">
-                Avg Package
+                Avg / Median Pkg
               </div>
             </div>
           )}
@@ -99,7 +99,7 @@ export default function CollegeCard({ college }: { college: College }) {
 
       {/* Footer */}
       <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/50">
-        <span className="data-label text-[10px] font-mono text-muted/60">
+        <span className="data-label text-[10px] font-mono text-muted">
           {college.programs.length} programme{college.programs.length !== 1 ? "s" : ""} available
         </span>
         <Link

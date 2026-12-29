@@ -11,13 +11,8 @@ export default function DecisionAtlasVisual() {
       <div className="block lg:hidden w-full bg-midnight-surface/50 border border-warm-white/10 rounded-2xl p-5 backdrop-blur-sm shadow-xl">
         {/* Compact Top Row */}
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
-          transition={{
-            duration: shouldReduceMotion ? 0.2 : 0.4,
-            delay: shouldReduceMotion ? 0.05 : 0.7,
-            ease: "easeOut"
-          }}
           className="flex items-center justify-between border-b border-warm-white/5 pb-3 mb-4"
         >
           <div className="flex flex-col gap-0.5">
@@ -33,19 +28,14 @@ export default function DecisionAtlasVisual() {
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Card */}
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0.2 : 0.4,
-              delay: shouldReduceMotion ? 0.1 : 0.85,
-              ease: "easeOut"
-            }}
             className="flex-1 bg-midnight/90 border border-route-amber/20 rounded-xl p-4 flex flex-col gap-3"
           >
             <div>
-              <h3 className="text-xs font-semibold text-warm-white tracking-wide uppercase">
+              <h2 className="text-xs font-semibold text-warm-white tracking-wide uppercase">
                 LNCT BHOPAL
-              </h3>
+              </h2>
               <p className="text-[11px] text-warm-white/70 mt-0.5">
                 Computer Science Engineering
               </p>
@@ -67,13 +57,8 @@ export default function DecisionAtlasVisual() {
 
           {/* Three-Status Route Summary */}
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0.2 : 0.4,
-              delay: shouldReduceMotion ? 0.15 : 1.0,
-              ease: "easeOut"
-            }}
             className="flex sm:flex-col justify-between sm:justify-center gap-3 py-3 bg-midnight/40 border border-warm-white/5 rounded-xl px-4 sm:min-w-[120px]"
           >
             <div className="flex items-center gap-2 opacity-40">
@@ -119,12 +104,8 @@ export default function DecisionAtlasVisual() {
             strokeWidth="1.5" 
             strokeDasharray="4 4" 
             fill="none" 
-            initial={shouldReduceMotion ? { opacity: 0, pathLength: 1 } : { pathLength: 0, opacity: 0.4 }}
+            initial={false}
             animate={{ pathLength: 1, opacity: 0.4 }}
-            transition={{
-              pathLength: { duration: 0.5, delay: 0.95, ease: "easeOut" },
-              opacity: { duration: shouldReduceMotion ? 0.2 : 0.1, delay: shouldReduceMotion ? 0.05 : 0.95 }
-            }}
           />
           
           {/* Route to Safe */}
@@ -133,12 +114,8 @@ export default function DecisionAtlasVisual() {
             stroke="var(--color-route-emerald)" 
             strokeWidth="1.5" 
             fill="none" 
-            initial={shouldReduceMotion ? { opacity: 0, pathLength: 1 } : { pathLength: 0, opacity: 0.5 }}
+            initial={false}
             animate={{ pathLength: 1, opacity: 0.5 }}
-            transition={{
-              pathLength: { duration: 0.5, delay: 0.95, ease: "easeOut" },
-              opacity: { duration: shouldReduceMotion ? 0.2 : 0.1, delay: shouldReduceMotion ? 0.05 : 0.95 }
-            }}
           />
 
           {/* Route to Target (Active Recommendation) */}
@@ -147,36 +124,23 @@ export default function DecisionAtlasVisual() {
             stroke="url(#targetGradient)" 
             strokeWidth="2" 
             fill="none" 
-            initial={shouldReduceMotion ? { opacity: 0, pathLength: 1 } : { pathLength: 0, opacity: 0.9 }}
+            initial={false}
             animate={{ pathLength: 1, opacity: 0.9 }}
-            transition={{
-              pathLength: { duration: 0.4, delay: 0.8, ease: "easeOut" },
-              opacity: { duration: shouldReduceMotion ? 0.2 : 0.1, delay: shouldReduceMotion ? 0.05 : 0.8 }
-            }}
           />
           <motion.path 
             d="M 260 190 L 380 190" 
             stroke="var(--color-route-amber)" 
             strokeWidth="2.5" 
             fill="none" 
-            initial={shouldReduceMotion ? { opacity: 0, pathLength: 1 } : { pathLength: 0, opacity: 0.95 }}
+            initial={false}
             animate={{ pathLength: 1, opacity: 0.95 }}
-            transition={{
-              pathLength: { duration: 0.3, delay: 1.15, ease: "easeOut" },
-              opacity: { duration: shouldReduceMotion ? 0.2 : 0.1, delay: shouldReduceMotion ? 0.05 : 1.15 }
-            }}
           />
         </svg>
 
         {/* Top Left: JEE Main Rank Badge */}
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
-          transition={{
-            duration: shouldReduceMotion ? 0.2 : 0.4,
-            delay: shouldReduceMotion ? 0.05 : 0.7,
-            ease: "easeOut"
-          }}
           className="absolute top-4 left-4 flex flex-col gap-0.5 bg-midnight/90 py-2 px-3 rounded-lg border border-warm-white/5 shadow-sm"
         >
           <span className="data-label text-[8px] tracking-wider text-warm-white/40 font-mono uppercase">JEE Main Rank</span>
@@ -186,13 +150,8 @@ export default function DecisionAtlasVisual() {
         {/* Origin Node: Your Profile */}
         <div className="absolute left-[8%] top-[50%] -translate-y-1/2 flex flex-col items-center gap-2 z-10">
           <motion.div
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.93 }}
+            initial={false}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0.2 : 0.3,
-              delay: shouldReduceMotion ? 0.05 : 0.7,
-              ease: "easeOut"
-            }}
             className="flex flex-col items-center gap-2"
           >
             <div className="relative flex items-center justify-center">
@@ -207,13 +166,8 @@ export default function DecisionAtlasVisual() {
         {/* Dream Node */}
         <div className="absolute left-[70%] top-[20%] -translate-y-1/2 flex items-center gap-2.5 z-10">
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0.2 : 0.3,
-              delay: shouldReduceMotion ? 0.05 : 1.45,
-              ease: "easeOut"
-            }}
             className="flex items-center gap-2.5"
           >
             <div className="w-2.5 h-2.5 rounded-full bg-dream/60 border border-dream" />
@@ -228,23 +182,22 @@ export default function DecisionAtlasVisual() {
         {/* Target Node: LNCT Bhopal CSE Recommendation Card */}
         <div className="absolute left-[30%] top-[50%] -translate-y-1/2 z-20 w-[190px] xl:w-[215px]">
           <motion.div
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+            initial={false}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{
-              duration: shouldReduceMotion ? 0.2 : 0.5,
-              delay: shouldReduceMotion ? 0.05 : 1.15,
+              duration: shouldReduceMotion ? 0.15 : 0.4,
               ease: "easeOut"
             }}
             className="bg-midnight/95 border border-route-amber/30 rounded-xl p-3.5 shadow-xl flex flex-col gap-2 backdrop-blur-md"
           >
             {/* Header */}
             <div className="flex flex-col gap-0.5">
-              <h4 className="text-[9px] font-semibold text-route-amber uppercase tracking-wider font-sans">
+              <span className="text-[9px] font-semibold text-route-amber uppercase tracking-wider font-sans">
                 ★ Target Route
-              </h4>
-              <h3 className="text-xs font-semibold text-warm-white tracking-wide">
+              </span>
+              <h2 className="text-xs font-semibold text-warm-white tracking-wide">
                 LNCT BHOPAL
-              </h3>
+              </h2>
               <p className="text-[10px] text-warm-white/70">
                 Computer Science Engineering
               </p>
@@ -278,13 +231,8 @@ export default function DecisionAtlasVisual() {
         {/* Target Endpoint Node */}
         <div className="absolute left-[70%] top-[50%] -translate-y-1/2 flex items-center gap-2.5 z-10 pl-[4px]">
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0.2 : 0.3,
-              delay: shouldReduceMotion ? 0.05 : 1.4,
-              ease: "easeOut"
-            }}
             className="flex items-center gap-2.5"
           >
             <div className="w-2.5 h-2.5 rounded-full bg-route-amber/60 border border-route-amber" />
@@ -297,13 +245,8 @@ export default function DecisionAtlasVisual() {
         {/* Safe Node */}
         <div className="absolute left-[70%] top-[80%] -translate-y-1/2 flex items-center gap-2.5 z-10">
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
-            transition={{
-              duration: shouldReduceMotion ? 0.2 : 0.3,
-              delay: shouldReduceMotion ? 0.05 : 1.45,
-              ease: "easeOut"
-            }}
             className="flex items-center gap-2.5"
           >
             <div className="w-2.5 h-2.5 rounded-full bg-route-emerald/60 border border-route-emerald" />

@@ -4,11 +4,11 @@ import RecommendationPreviewSection from "@/components/landing/RecommendationPre
 
 export default function Home() {
   return (
-    <>
+    <main>
       <LandingHero />
       <DecisionStorySection />
       <RecommendationPreviewSection />
-    </>
+    </main>
   );
 }
 
