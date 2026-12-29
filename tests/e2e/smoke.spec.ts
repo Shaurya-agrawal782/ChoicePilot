@@ -15,6 +15,9 @@ test.afterAll(async () => {
     await pool.query(
       `DELETE FROM "RateLimitBucket" WHERE "key" LIKE 'login:%' OR "key" LIKE 'signup:%'`
     );
+    await pool.query(`DELETE FROM "EmailOtpToken" WHERE "email" = $1`, [
+      uniqueEmail.toLowerCase(),
+    ]);
     await pool.query(`DELETE FROM "User" WHERE "email" = $1`, [
       uniqueEmail.toLowerCase(),
     ]);

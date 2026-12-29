@@ -200,13 +200,20 @@ model RateLimitBucket {
   @@index([resetAt])
 }
 
-model EmailOtpToken {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  codeHash  String
-  attempts  Int      @default(0)
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+enum EmailOtpPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
 
+model EmailOtpToken {
+  id        String          @id @default(cuid())
+  email     String
+  purpose   EmailOtpPurpose @default(VERIFY_EMAIL)
+  codeHash  String
+  attempts  Int             @default(0)
+  expiresAt DateTime
+  createdAt DateTime        @default(now())
+
+  @@unique([email, purpose])
   @@index([expiresAt])
 }

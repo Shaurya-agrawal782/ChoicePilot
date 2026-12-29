@@ -5,9 +5,12 @@ export const OTP_TTL_MS = 10 * 60 * 1000;
 export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
 
+export type OtpPurpose = "VERIFY_EMAIL" | "RESET_PASSWORD";
+
 export interface EmailOtpRecord {
   id: string;
   email: string;
+  purpose: OtpPurpose;
   codeHash: string;
   attempts: number;
   expiresAt: Date;
@@ -15,16 +18,22 @@ export interface EmailOtpRecord {
 }
 
 export interface EmailOtpStore {
-  findByEmail(email: string): Promise<EmailOtpRecord | null>;
+  findByEmail(email: string, purpose?: OtpPurpose): Promise<EmailOtpRecord | null>;
   upsertToken(args: {
     email: string;
+    purpose?: OtpPurpose;
     codeHash: string;
     expiresAt: Date;
     createdAt: Date;
   }): Promise<EmailOtpRecord>;
-  incrementAttempts(email: string): Promise<number>;
-  deleteByEmail(email: string): Promise<void>;
+  incrementAttempts(email: string, purpose?: OtpPurpose): Promise<number>;
+  deleteByEmail(email: string, purpose?: OtpPurpose): Promise<void>;
   markEmailVerifiedAndDeleteOtp(email: string, verifiedAt: Date): Promise<void>;
+  resetPasswordAndClearOtps(
+    email: string,
+    passwordHash: string,
+    verifiedAt: Date
+  ): Promise<void>;
 }
 
 export type IssueOtpResult =
@@ -72,16 +81,17 @@ function resolveSigningSecret(explicitSecret?: string): string {
   return secret;
 }
 
-/** Computes an HMAC-SHA256 digest binding the OTP code to the normalized email. */
+/** Computes an HMAC-SHA256 digest binding the OTP code to the normalized email and purpose. */
 export function hashOtpCode(
   email: string,
   code: string,
-  secret?: string
+  secret?: string,
+  purpose: OtpPurpose = "VERIFY_EMAIL"
 ): string {
   const normalizedEmail = email.trim().toLowerCase();
   const normalizedCode = code.trim();
   return createHmac("sha256", resolveSigningSecret(secret))
-    .update(`${normalizedEmail}:${normalizedCode}`)
+    .update(`${purpose}:${normalizedEmail}:${normalizedCode}`)
     .digest("hex");
 }
 
@@ -90,9 +100,10 @@ export function verifyOtpHash(
   email: string,
   code: string,
   storedHash: string,
-  secret?: string
+  secret?: string,
+  purpose: OtpPurpose = "VERIFY_EMAIL"
 ): boolean {
-  const computedHex = hashOtpCode(email, code, secret);
+  const computedHex = hashOtpCode(email, code, secret, purpose);
   const a = Buffer.from(computedHex, "hex");
   const b = Buffer.from(storedHash, "hex");
   if (a.length === 0 || a.length !== b.length) return false;
@@ -100,20 +111,26 @@ export function verifyOtpHash(
 }
 
 /**
- * Issues and persists a fresh hashed 6-digit OTP for an email address.
- * Replaces any existing OTP and enforces a 60-second resend cooldown by default.
+ * Issues and persists a fresh hashed 6-digit OTP for an email and purpose.
+ * Replaces any existing OTP for that purpose and enforces a 60-second cooldown by default.
  */
 export async function issueEmailOtp(
   store: EmailOtpStore,
   email: string,
-  options: { now?: Date; secret?: string; enforceCooldown?: boolean } = {}
+  options: {
+    now?: Date;
+    secret?: string;
+    enforceCooldown?: boolean;
+    purpose?: OtpPurpose;
+  } = {}
 ): Promise<IssueOtpResult> {
   const normalizedEmail = email.trim().toLowerCase();
   const now = options.now ?? new Date();
   const enforceCooldown = options.enforceCooldown ?? true;
+  const purpose: OtpPurpose = options.purpose ?? "VERIFY_EMAIL";
 
   if (enforceCooldown) {
-    const existing = await store.findByEmail(normalizedEmail);
+    const existing = await store.findByEmail(normalizedEmail, purpose);
     if (existing) {
       const elapsedMs = now.getTime() - existing.createdAt.getTime();
       if (elapsedMs < OTP_RESEND_COOLDOWN_MS) {
@@ -127,11 +144,12 @@ export async function issueEmailOtp(
   }
 
   const code = generateOtpCode();
-  const codeHash = hashOtpCode(normalizedEmail, code, options.secret);
+  const codeHash = hashOtpCode(normalizedEmail, code, options.secret, purpose);
   const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
 
   await store.upsertToken({
     email: normalizedEmail,
+    purpose,
     codeHash,
     expiresAt,
     createdAt: now,
@@ -140,9 +158,52 @@ export async function issueEmailOtp(
   return { ok: true, code, expiresAt };
 }
 
+async function validateOtpToken(
+  store: EmailOtpStore,
+  normalizedEmail: string,
+  normalizedCode: string,
+  purpose: OtpPurpose,
+  now: Date,
+  secret?: string
+): Promise<VerifyOtpResult> {
+  const token = await store.findByEmail(normalizedEmail, purpose);
+  if (!token) {
+    return { ok: false, reason: "NOT_FOUND" };
+  }
+
+  if (token.expiresAt.getTime() <= now.getTime()) {
+    await store.deleteByEmail(normalizedEmail, purpose);
+    return { ok: false, reason: "EXPIRED" };
+  }
+
+  if (token.attempts >= OTP_MAX_ATTEMPTS) {
+    await store.deleteByEmail(normalizedEmail, purpose);
+    return { ok: false, reason: "TOO_MANY_ATTEMPTS" };
+  }
+
+  const isFormatValid = new RegExp(`^\\d{${OTP_LENGTH}}$`).test(normalizedCode);
+  const isMatch =
+    isFormatValid &&
+    verifyOtpHash(normalizedEmail, normalizedCode, token.codeHash, secret, purpose);
+
+  if (!isMatch) {
+    const nextAttempts = await store.incrementAttempts(normalizedEmail, purpose);
+    if (nextAttempts >= OTP_MAX_ATTEMPTS) {
+      await store.deleteByEmail(normalizedEmail, purpose);
+      return { ok: false, reason: "TOO_MANY_ATTEMPTS" };
+    }
+    return {
+      ok: false,
+      reason: "INVALID_CODE",
+      attemptsRemaining: Math.max(0, OTP_MAX_ATTEMPTS - nextAttempts),
+    };
+  }
+
+  return { ok: true };
+}
+
 /**
- * Validates a submitted 6-digit OTP against the active token, enforces max attempts,
- * and atomically marks the user's email as verified on match.
+ * Validates a 6-digit email verification OTP and atomically marks the user verified on match.
  */
 export async function verifyEmailOtpCode(
   store: EmailOtpStore,
@@ -154,39 +215,45 @@ export async function verifyEmailOtpCode(
   const normalizedCode = code.trim();
   const now = options.now ?? new Date();
 
-  const token = await store.findByEmail(normalizedEmail);
-  if (!token) {
-    return { ok: false, reason: "NOT_FOUND" };
-  }
-
-  if (token.expiresAt.getTime() <= now.getTime()) {
-    await store.deleteByEmail(normalizedEmail);
-    return { ok: false, reason: "EXPIRED" };
-  }
-
-  if (token.attempts >= OTP_MAX_ATTEMPTS) {
-    await store.deleteByEmail(normalizedEmail);
-    return { ok: false, reason: "TOO_MANY_ATTEMPTS" };
-  }
-
-  const isFormatValid = new RegExp(`^\\d{${OTP_LENGTH}}$`).test(normalizedCode);
-  const isMatch =
-    isFormatValid &&
-    verifyOtpHash(normalizedEmail, normalizedCode, token.codeHash, options.secret);
-
-  if (!isMatch) {
-    const nextAttempts = await store.incrementAttempts(normalizedEmail);
-    if (nextAttempts >= OTP_MAX_ATTEMPTS) {
-      await store.deleteByEmail(normalizedEmail);
-      return { ok: false, reason: "TOO_MANY_ATTEMPTS" };
-    }
-    return {
-      ok: false,
-      reason: "INVALID_CODE",
-      attemptsRemaining: Math.max(0, OTP_MAX_ATTEMPTS - nextAttempts),
-    };
-  }
+  const check = await validateOtpToken(
+    store,
+    normalizedEmail,
+    normalizedCode,
+    "VERIFY_EMAIL",
+    now,
+    options.secret
+  );
+  if (!check.ok) return check;
 
   await store.markEmailVerifiedAndDeleteOtp(normalizedEmail, now);
+  return { ok: true };
+}
+
+/**
+ * Validates a 6-digit password reset OTP and atomically replaces the user's password hash,
+ * marks the email verified, and clears all pending OTP tokens for that email.
+ */
+export async function consumePasswordResetOtp(
+  store: EmailOtpStore,
+  email: string,
+  code: string,
+  newPasswordHash: string,
+  options: { now?: Date; secret?: string } = {}
+): Promise<VerifyOtpResult> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedCode = code.trim();
+  const now = options.now ?? new Date();
+
+  const check = await validateOtpToken(
+    store,
+    normalizedEmail,
+    normalizedCode,
+    "RESET_PASSWORD",
+    now,
+    options.secret
+  );
+  if (!check.ok) return check;
+
+  await store.resetPasswordAndClearOtps(normalizedEmail, newPasswordHash, now);
   return { ok: true };
 }

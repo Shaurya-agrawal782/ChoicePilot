@@ -14,11 +14,13 @@ import OtpVerificationStep from "@/components/auth/OtpVerificationStep";
 /** Interactive client form for email/password, OTP email verification, and optional Google OAuth login. */
 export default function LoginClient({
   googleEnabled,
+  emailOtpEnabled = false,
   initialNotice = null,
   initialError = null,
   callbackUrl = "/dashboard",
 }: {
   googleEnabled: boolean;
+  emailOtpEnabled?: boolean;
   initialNotice?: string | null;
   initialError?: string | null;
   callbackUrl?: string;
@@ -207,9 +209,22 @@ export default function LoginClient({
           </div>
 
           <div>
-            <label htmlFor="login-password" className={AUTH_LABEL_CLS}>
-              Password
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label
+                htmlFor="login-password"
+                className="data-label text-[10px] font-mono font-semibold uppercase tracking-wider text-muted"
+              >
+                Password
+              </label>
+              {emailOtpEnabled && (
+                <Link
+                  href="/forgot-password"
+                  className="data-label text-[10px] font-mono font-semibold text-primary hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              )}
+            </div>
             <input
               id="login-password"
               type="password"

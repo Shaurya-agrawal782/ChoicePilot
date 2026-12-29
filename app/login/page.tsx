@@ -5,6 +5,7 @@ import {
   getSafeCallbackPath,
   isGoogleAuthConfigured,
 } from "@/lib/auth-helpers";
+import { isEmailOtpConfigured } from "@/lib/email-otp";
 
 export const dynamic = "force-dynamic";
 
@@ -17,17 +18,25 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; callbackUrl?: string; verified?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    callbackUrl?: string;
+    verified?: string;
+    reset?: string;
+  }>;
 }) {
   const params = await searchParams;
   const initialNotice =
-    params.verified === "1"
-      ? "Email verified! You can now sign in with your password or Continue with Google."
-      : null;
+    params.reset === "1"
+      ? "Password updated! You can now sign in with your new password or Continue with Google."
+      : params.verified === "1"
+        ? "Email verified! You can now sign in with your password or Continue with Google."
+        : null;
 
   return (
     <LoginClient
       googleEnabled={isGoogleAuthConfigured()}
+      emailOtpEnabled={isEmailOtpConfigured()}
       initialNotice={initialNotice}
       initialError={formatAuthErrorMessage(params.error)}
       callbackUrl={getSafeCallbackPath(params.callbackUrl)}

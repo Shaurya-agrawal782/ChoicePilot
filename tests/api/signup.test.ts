@@ -34,6 +34,11 @@ vi.mock("bcryptjs", () => ({
   hash: mocks.hash,
 }));
 
+vi.mock("@/lib/email-otp", () => ({
+  isEmailOtpConfigured: () => false,
+  issueEmailOtp: vi.fn(),
+}));
+
 import { POST } from "@/app/api/auth/signup/route";
 
 function makeSignupRequest(body: unknown, headers: Record<string, string> = {}) {

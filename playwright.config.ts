@@ -28,5 +28,10 @@ export default defineConfig({
     url: `${baseURL}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
+    env: {
+      // Keep E2E smoke test deterministic even when local .env holds real SMTP credentials.
+      GMAIL_USER: " ",
+      GMAIL_APP_PASSWORD: " ",
+    },
   },
 });
