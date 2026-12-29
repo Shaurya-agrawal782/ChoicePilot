@@ -198,10 +198,10 @@ Module 0 (DB & Git Sync)
   - [x] Added **3 desktop screenshots** (`docs/media/landing-hero.png`, `predictor-results.png`, `compare-routes.png`).
   - [x] Added **Mermaid system architecture diagram**, **Engineering Decisions & Trade-offs**, verified test pyramid summary, and Docker/Prisma local setup docs.
   - [x] Populated **Dataset Provenance & Empirical Backtest Metrics** (`15 colleges · 77 programmes · 1,835 VERIFIED cutoffs`, `98.4%` Safe hit rate) in `README.md` and `docs/BACKTEST_REPORT.md`.
-- [ ] **Full Production Deployment & Live QA**
-  - Push clean commits to `main`, run `npx prisma migrate deploy` + verified CSV import on production Neon DB, and deploy to Vercel.
-  - Smoke-test every live route on `https://choice-pilot.vercel.app/` on both Desktop and Mobile viewports (including sign up, save, reorder, print view, and `/about-data`).
-  - Run Chrome Lighthouse audit on `/` and `/colleges` and fix any accessibility, contrast, or LCP/CLS issues.
+- [x] **Full Production Deployment & Live QA**
+  - Pushed verified pipeline, pool-isolated scoring, and UI/accessibility fixes cleanly to `main`, synced **production Neon DB** (`15` colleges · `77` programmes · `1,835` verified cutoffs · `73/77` verified official fees · `52/77` verified package/CTC disclosures), and deployed to Vercel (`https://choice-pilot.vercel.app/`).
+  - Verified `/api/health` (`200`), Student RBAC (`403` on `/api/admin/colleges`), Desktop (`1440×900`) & Mobile (`375×812`) zero-overflow layouts, and live mobile E2E journey (signup → predictor → save → reorder → reload persistence → print/export) on `https://choice-pilot.vercel.app/`.
+  - Live Lighthouse audit (`https://choice-pilot.vercel.app/`): `/` scored **100 Accessibility / 100 Best Practices / 100 SEO / 71 Perf** (`0.9s` LCP, `0` CLS) and `/colleges` scored **93 Perf / 100 Accessibility / 100 Best Practices / 100 SEO** (`0.9s` LCP, `0` CLS).
 
 ---
 
