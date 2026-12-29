@@ -105,6 +105,17 @@ body {
   display: none;
 }
 
+/* Hide intro preloader instantaneously on repeat visits or reduced-motion */
+html[data-cp-intro="skip"] #cp-preloader {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #cp-preloader {
+    display: none !important;
+  }
+}
+
 @media print {
   html.lenis,
   html.lenis body {

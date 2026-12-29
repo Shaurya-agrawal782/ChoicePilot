@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Manrope, Inter, IBM_Plex_Mono } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import SmoothScrollProvider from "@/components/SmoothScrollProvider";
@@ -38,6 +39,9 @@ export default function RootLayout({
       className={`${manrope.variable} ${inter.variable} ${ibmPlexMono.variable} antialiased`}
     >
       <body className="min-h-full flex flex-col bg-paper text-ink">
+        <Script id="cp-intro-guard" strategy="beforeInteractive">
+          {`try{if(sessionStorage.getItem('cp_intro_seen')==='1'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.dataset.cpIntro='skip';}else{document.documentElement.dataset.cpIntro='play';}}catch(e){document.documentElement.dataset.cpIntro='skip';}`}
+        </Script>
         <SessionProvider>
           <SmoothScrollProvider>{children}</SmoothScrollProvider>
         </SessionProvider>
