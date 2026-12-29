@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CollegeFilters from "@/components/colleges/CollegeFilters";
 import CollegeCard from "@/components/colleges/CollegeCard";
 import CollegePagination from "@/components/colleges/CollegePagination";
+import { useSmoothScroll } from "@/components/SmoothScrollProvider";
 
 interface Program {
   id: string;
@@ -96,6 +97,7 @@ function CollegeExplorerInner({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { scrollToTop } = useSmoothScroll();
   const [pendingFilters, setPendingFilters] = useState<FilterState>(urlFilters);
   const [retryCount, setRetryCount] = useState(0);
   const [data, setData] = useState<ApiResponse | null>(null);
@@ -159,7 +161,7 @@ function CollegeExplorerInner({
 
   const handlePageChange = (newPage: number) => {
     navigateWith(urlFilters, newPage);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTop();
   };
 
   return (
