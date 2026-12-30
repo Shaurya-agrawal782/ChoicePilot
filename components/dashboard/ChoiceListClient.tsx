@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { motion } from "motion/react";
 import { formatFee } from "@/lib/formatters";
 import { EXAM_LABELS } from "@/lib/constants";
 import { buildChoiceListCsv, moveItemInList } from "@/lib/choice-list";
@@ -365,31 +366,35 @@ export default function ChoiceListClient({
               const isDropTarget = dragOverIndex === index && dragIndex !== index;
 
               return (
-                <li
+                <motion.li
                   key={saved.id}
-                  draggable
-                  onDragStart={() => setDragIndex(index)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (dragOverIndex !== index) setDragOverIndex(index);
-                  }}
-                  onDragLeave={() => setDragOverIndex(null)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    handleDrop(index);
-                  }}
-                  onDragEnd={() => {
-                    setDragIndex(null);
-                    setDragOverIndex(null);
-                  }}
-                  className={`bg-surface rounded-[16px] border p-5 transition-colors ${
-                    isDropTarget
-                      ? "border-primary ring-2 ring-primary/20"
-                      : dragIndex === index
-                        ? "border-primary/50 opacity-75"
-                        : "border-border"
-                  }`}
+                  layout
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
                 >
+                  <div
+                    draggable
+                    onDragStart={() => setDragIndex(index)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragOverIndex !== index) setDragOverIndex(index);
+                    }}
+                    onDragLeave={() => setDragOverIndex(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleDrop(index);
+                    }}
+                    onDragEnd={() => {
+                      setDragIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    className={`bg-surface rounded-[16px] border p-5 transition-colors ${
+                      isDropTarget
+                        ? "border-primary ring-2 ring-primary/20"
+                        : dragIndex === index
+                          ? "border-primary/50 opacity-75"
+                          : "border-border hover:border-border-strong"
+                    }`}
+                  >
                   <div className="flex items-center justify-between gap-3">
                     <span
                       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[7px] bg-mint text-ink data-label text-[10px] font-mono font-medium cursor-grab active:cursor-grabbing"
@@ -548,7 +553,8 @@ export default function ChoiceListClient({
                       Remove
                     </button>
                   </div>
-                </li>
+                  </div>
+                </motion.li>
               );
             })}
           </ol>

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { motion } from "motion/react";
 import type { Category, DomicileQuota, SeatPool } from "@prisma/client";
 import PageIntroBand from "@/components/PageIntroBand";
 import ScoreBar from "@/components/ui/ScoreBar";
@@ -421,13 +422,21 @@ export default function PredictorClient({
                   key={tab.key}
                   type="button"
                   onClick={() => setBandFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-[8px] text-[12px] font-semibold transition-colors border ${
+                  className={`relative px-3 py-1.5 rounded-[8px] text-[12px] font-semibold transition-colors border ${
                     active
-                      ? "bg-mint text-ink border-[#93C597]"
+                      ? "text-ink border-[#93C597]"
                       : "bg-tint/70 text-muted border-transparent hover:text-ink"
                   }`}
                 >
-                  {tab.label}
+                  {active && (
+                    <motion.span
+                      layoutId="cp-predictor-band-pill"
+                      aria-hidden="true"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-[7px] bg-mint"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               );
             })}
@@ -458,7 +467,7 @@ export default function PredictorClient({
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
               {/* Left Match Cards */}
               <div className="flex flex-col gap-4 min-w-0">
-                {visibleRecommendations.map((rec) => {
+                {visibleRecommendations.map((rec, idx) => {
                   const band = BAND_CONFIG[rec.chanceBand];
                   const isActive = activeRec?.programmeId === rec.programmeId;
                   const isCompared = selectedRoutes.some(
@@ -473,13 +482,20 @@ export default function PredictorClient({
                     : null;
 
                   return (
-                    <article
+                    <motion.article
                       key={rec.programmeId}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: Math.min(idx, 6) * 0.035,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
                       onClick={() => setActiveProgramId(rec.programmeId)}
-                      className={`bg-surface rounded-[16px] border p-5 cursor-pointer transition-colors ${
+                      className={`bg-surface rounded-[16px] border p-5 cursor-pointer transition-all duration-200 ${
                         isActive
-                          ? "border-primary ring-1 ring-primary/20"
-                          : "border-border hover:border-border-strong"
+                          ? "border-primary ring-1 ring-primary/20 shadow-[0_10px_26px_-20px_rgba(16,46,39,0.28)]"
+                          : "border-border hover:border-border-strong hover:-translate-y-0.5"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -596,7 +612,7 @@ export default function PredictorClient({
                           {isCompared ? "✓ Added to Compare" : "Add to Compare"}
                         </button>
                       </div>
-                    </article>
+                    </motion.article>
                   );
                 })}
               </div>

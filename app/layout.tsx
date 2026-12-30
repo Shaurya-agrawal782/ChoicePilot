@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Manrope, Inter, IBM_Plex_Mono } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import SmoothScrollProvider from "@/components/SmoothScrollProvider";
+import MotionProvider from "@/components/MotionProvider";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -43,7 +44,9 @@ export default function RootLayout({
           {`try{if(sessionStorage.getItem('cp_intro_seen')==='1'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.dataset.cpIntro='skip';}else{document.documentElement.dataset.cpIntro='play';}}catch(e){document.documentElement.dataset.cpIntro='skip';}`}
         </Script>
         <SessionProvider>
-          <SmoothScrollProvider>{children}</SmoothScrollProvider>
+          <MotionProvider>
+            <SmoothScrollProvider>{children}</SmoothScrollProvider>
+          </MotionProvider>
         </SessionProvider>
       </body>
     </html>

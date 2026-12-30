@@ -40,7 +40,7 @@ export default function CollegeCard({ college }: { college: College }) {
       : "No programmes listed";
 
   return (
-    <article className="bg-surface border border-border rounded-[16px] p-5 flex flex-col justify-between hover:border-border-strong transition-colors">
+    <article className="h-full bg-surface border border-border rounded-[16px] p-5 flex flex-col justify-between hover:border-border-strong hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-22px_rgba(16,46,39,0.28)] transition-all duration-200">
       <div>
         <div className="flex items-center justify-between gap-2">
           <span

@@ -32,6 +32,7 @@ test("critical counselling user journey end-to-end", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: /From JEE rank/i })
   ).toBeVisible();
+  await expect(page.locator("#cp-preloader")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Colleges", exact: true }).click();
   await expect(page).toHaveURL(/\/colleges$/);

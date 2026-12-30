@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { motion } from "motion/react";
 import CollegeFilters from "@/components/colleges/CollegeFilters";
 import CollegeCard from "@/components/colleges/CollegeCard";
 import CollegePagination from "@/components/colleges/CollegePagination";
@@ -242,8 +243,20 @@ function CollegeExplorerInner({
         {/* 2-Column College Cards Grid */}
         {!loading && !error && data && data.colleges.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {data.colleges.map((college) => (
-              <CollegeCard key={college.id} college={college} />
+            {data.colleges.map((college, idx) => (
+              <motion.div
+                key={college.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.32,
+                  delay: idx * 0.04,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="h-full"
+              >
+                <CollegeCard college={college} />
+              </motion.div>
             ))}
           </div>
         )}

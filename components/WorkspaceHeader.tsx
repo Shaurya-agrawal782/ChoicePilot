@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { motion } from "motion/react";
 
 export interface WorkspaceHeaderProps {
   backHref?: string;
@@ -31,10 +32,8 @@ export default function WorkspaceHeader({
   const isSignedIn = Boolean(session?.user?.id);
 
   const linkClass = (key: NonNullable<WorkspaceHeaderProps["active"]>) =>
-    `px-2 md:px-3 py-1.5 rounded-[8px] text-[12px] md:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-      active === key
-        ? "bg-tint text-safe"
-        : "text-muted hover:text-ink hover:bg-paper"
+    `relative px-2 md:px-3 py-1.5 rounded-[8px] text-[12px] md:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+      active === key ? "text-safe" : "text-muted hover:text-ink hover:bg-paper"
     }`;
 
   return (
@@ -42,12 +41,15 @@ export default function WorkspaceHeader({
       <div className="max-w-[1280px] mx-auto px-5 md:px-10 py-3 md:py-0 md:h-[61px] flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 md:gap-6">
         <div className="flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2 shrink-0 group">
-            <span
+            <motion.span
               aria-hidden="true"
+              whileHover={{ scale: 1.08, rotate: 6 }}
+              whileTap={{ scale: 0.94 }}
+              transition={{ type: "spring", stiffness: 450, damping: 24 }}
               className="inline-flex items-center justify-center w-6 h-6 rounded-[7px] bg-mint text-ink font-mono text-[11px] font-medium leading-none group-hover:bg-safe-bg transition-colors"
             >
               ↗
-            </span>
+            </motion.span>
             <span className="display-heading text-[22px] md:text-[24px] leading-none tracking-[-0.02em] text-ink">
               ChoicePilot
             </span>
@@ -81,11 +83,22 @@ export default function WorkspaceHeader({
             aria-label="Primary navigation"
             className="flex items-center justify-between md:justify-center gap-1 sm:gap-2 overflow-x-auto pb-0.5 md:pb-0 -mx-1 px-1"
           >
-            {NAV_ITEMS.map((item) => (
-              <Link key={item.key} href={item.href} className={linkClass(item.key)}>
-                {item.label}
-              </Link>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const isActive = active === item.key;
+              return (
+                <Link key={item.key} href={item.href} className={linkClass(item.key)}>
+                  {isActive && (
+                    <motion.span
+                      layoutId="cp-nav-active-pill"
+                      aria-hidden="true"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-[8px] bg-tint -z-0"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
+                </Link>
+              );
+            })}
           </nav>
         )}
 

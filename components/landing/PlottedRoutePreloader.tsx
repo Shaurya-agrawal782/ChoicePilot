@@ -23,6 +23,9 @@ export default function PlottedRoutePreloader() {
     } catch {
       // Ignore storage access errors in restricted browsing modes.
     }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("cp:intro-lift"));
+    }
     setPhase((prev) => (prev === "playing" ? "exiting" : prev));
   }, []);
 
